@@ -1,0 +1,2932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIKAT control de asistencia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-600 selection:text-white">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                        SIKAT control de asistencia
+                    </h1>
+                    <p class="text-xs text-slate-500 truncate">Control de ingreso y salida de colaboradores</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="admin-active-badge" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                    <span id="admin-active-name">Admin</span>
+                </span>
+
+                <button id="btn-open-admin" type="button" onclick="openLoginModal()"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
+                    <svg class="w-4 h-4 text-indigo-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>Administrar datos</span>
+                </button>
+
+                <button id="btn-logout-admin" type="button" onclick="logoutAdmin()"
+                    class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition-all active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                    </svg>
+                    <span>Salir del panel</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+        <section id="checker-view" class="space-y-6 animate-fade-in">
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+                            Hora Oficial del Sistema
+                        </span>
+                        <span id="cloud-mini-indicator" class="text-xs font-medium text-slate-400">
+                            Modo local
+                        </span>
+                    </div>
+
+                    <div class="my-5">
+                        <div id="live-clock" class="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight tabular-nums">
+                            00:00:00
+                        </div>
+                        <p id="live-date" class="text-sm sm:text-base font-medium text-slate-600 mt-1.5 capitalize">
+                            Cargando fecha...
+                        </p>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+                        <span>Zona horaria local del dispositivo</span>
+                        <span class="font-semibold text-slate-700">24 Horas</span>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="gps-status-dot" class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"></span>
+                                <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                                    Geolocalización GPS
+                                </h2>
+                            </div>
+                            <p id="gps-status-message" class="text-xs sm:text-sm text-slate-600 mt-1">
+                                Solicitando ubicación satelital... Es necesaria para habilitar el registro de ingreso y salida.
+                            </p>
+                        </div>
+
+                        <button type="button" onclick="requestGPSLocation()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-all active:scale-95 shrink-0">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            <span>Actualizar GPS</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Latitud</span>
+                            <span id="gps-lat" class="text-sm font-mono font-semibold text-slate-800 mt-0.5 block tabular-nums">--.------</span>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Longitud</span>
+                            <span id="gps-lng" class="text-sm font-mono font-semibold text-slate-800 mt-0.5 block tabular-nums">--.------</span>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Precisión</span>
+                            <span id="gps-accuracy" class="text-sm font-mono font-semibold text-slate-800 mt-0.5 block tabular-nums">No disponible</span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="gps-lock-text" class="font-semibold text-rose-600">
+                            Estado: GPS inactivo — Botones de registro bloqueados
+                        </span>
+                        <a id="gps-maps-link" href="#" target="_blank" rel="noopener noreferrer"
+                            class="hidden inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800 underline">
+                            <span>Ver ubicación en Google Maps</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                            </svg>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro de Asistencia de Colaboradores</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        Selecciona tu nombre de la lista de colaboradores activos y verifica que tu ubicación GPS esté activa.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div class="md:col-span-7">
+                        <label for="employee-select" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Colaborador Activo (Nombre completo y NSS)
+                        </label>
+                        <select id="employee-select" onchange="handleEmployeeSelect()"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                            <option value="">-- Selecciona un colaborador registrado --</option>
+                        </select>
+                        <p id="no-active-employees-hint" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                            No hay colaboradores activos disponibles. Ingresa a <strong>Administrar datos</strong> para dar de alta colaboradores.
+                        </p>
+                    </div>
+
+                    <div class="md:col-span-5">
+                        <label for="employee-curp-display" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            CURP (Autocompletado)
+                        </label>
+                        <input type="text" id="employee-curp-display" readonly
+                            placeholder="Se autocompletará al elegir colaborador..."
+                            class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-xl text-sm font-mono uppercase font-semibold text-slate-700 cursor-not-allowed focus:outline-none">
+                        <p class="text-[11px] text-slate-400 mt-1.5">Campo de solo lectura asignado al colaborador.</p>
+                    </div>
+                </div>
+
+                <div id="verified-employee-card" class="hidden bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <div id="emp-avatar" class="w-12 h-12 rounded-xl bg-indigo-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow-xs">
+                                --
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 id="emp-name" class="text-sm sm:text-base font-bold text-slate-900 truncate">--</h3>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                        Activo
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-1 font-mono">
+                                    <span>CURP: <strong id="emp-curp" class="text-slate-800">--</strong></span>
+                                    <span>NSS: <strong id="emp-nss" class="text-slate-800">--</strong></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="clearSelectedEmployee()"
+                            class="self-start sm:self-center text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-white border border-slate-200 transition-colors">
+                            Limpiar selección
+                        </button>
+                    </div>
+
+                    <div class="pt-3 border-t border-indigo-200/70">
+                        <label for="employee-code-input" class="block text-xs font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
+                            Código personal de confirmación (enviado por WhatsApp) *
+                        </label>
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                            <input type="password" id="employee-code-input" maxlength="10" autocomplete="off"
+                                oninput="updateActionButtonsState()"
+                                placeholder="Ingresa tu código de 6 dígitos"
+                                class="w-full sm:w-64 px-4 py-2.5 bg-white border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <span id="employee-code-status" class="text-xs font-semibold text-amber-800">
+                                Ingresa tu código para validar tu identidad antes de registrar.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="lock-reason-banner" class="bg-slate-100 border border-slate-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-slate-600 font-medium">
+                    Para habilitar los botones debes: <strong>1) Tener el GPS activo</strong> y <strong>2) Seleccionar un colaborador activo</strong>.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <button id="btn-check-in" type="button" disabled onclick="registerAttendance('ENTRADA')"
+                        class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-base shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-2.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
+                        </svg>
+                        <span>Registrar Ingreso</span>
+                    </button>
+
+                    <button id="btn-check-out" type="button" disabled onclick="registerAttendance('SALIDA')"
+                        class="w-full py-4 px-6 rounded-2xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-base shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-2.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                        </svg>
+                        <span>Registrar Salida</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Últimos Movimientos Registrados</h3>
+                        <p class="text-xs text-slate-500">Historial reciente de ingresos y salidas sincronizados.</p>
+                    </div>
+                    <span id="recent-logs-count" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                        0 registros
+                    </span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
+                                <th class="py-3 px-3.5 rounded-tl-xl">Fecha y Hora</th>
+                                <th class="py-3 px-3.5">Tipo</th>
+                                <th class="py-3 px-3.5">Colaborador</th>
+                                <th class="py-3 px-3.5">CURP / NSS</th>
+                                <th class="py-3 px-3.5 rounded-tr-xl">Ubicación GPS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-logs-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-slate-400">
+                                    Aún no hay registros de ingreso o salida.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="admin-panel" class="hidden space-y-6 animate-fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Panel de Control</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
+                            Administración — SIKAT control de asistencia
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Gestiona colaboradores, exporta reportes CSV y administra usuarios o la base de datos en la nube (Supabase).
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                        <button type="button" onclick="openDbLoginModal()"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
+                            <svg class="w-4 h-4 text-indigo-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                            </svg>
+                            <span>Ver DB</span>
+                        </button>
+                        <button type="button" onclick="returnToChecker()"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                            </svg>
+                            <span>Ir al Checador</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 mt-5 border-b border-slate-200 pb-4">
+                    <button id="tab-btn-employees" type="button" onclick="switchAdminTab('employees')"
+                        class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-xs transition-all">
+                        1. Empleados
+                    </button>
+                    <button id="tab-btn-reports" type="button" onclick="switchAdminTab('reports')"
+                        class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+                        2. Reportes CSV
+                    </button>
+                    <button id="tab-btn-admins" type="button" onclick="switchAdminTab('admins')"
+                        class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
+                        3. Usuarios Admin y Nube
+                    </button>
+                </div>
+
+                <div id="admin-tab-employees" class="pt-6 space-y-6">
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6">
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Alta de Nuevo Colaborador</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Completa los datos básicos del colaborador para habilitarlo en la lista del checador.
+                        </p>
+
+                        <form id="form-add-employee" onsubmit="handleAddEmployee(event)" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="lg:col-span-2">
+                                <label for="emp-input-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Nombre completo *
+                                </label>
+                                <input type="text" id="emp-input-name" required placeholder="Ej. María Elena López González"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="emp-input-curp" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    CURP (18 caracteres) *
+                                </label>
+                                <input type="text" id="emp-input-curp" required maxlength="18" minlength="18"
+                                    placeholder="18 caracteres alfanuméricos"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono uppercase text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="emp-input-phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Número de teléfono *
+                                </label>
+                                <input type="tel" id="emp-input-phone" required maxlength="15"
+                                    placeholder="Ej. 3312345678"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="emp-input-nss" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    NSS (11 dígitos) *
+                                </label>
+                                <input type="text" id="emp-input-nss" required maxlength="11" minlength="11" pattern="[0-9]{11}"
+                                    placeholder="11 dígitos numéricos"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+
+                            <div class="sm:col-span-2 lg:col-span-3 flex items-end justify-end">
+                                <button type="submit"
+                                    class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-all active:scale-95">
+                                    + Dar de alta colaborador
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h4 class="text-sm sm:text-base font-bold text-slate-900">Padrón de Colaboradores</h4>
+                            <span id="employees-total-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                                0 colaboradores
+                            </span>
+                        </div>
+
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Nombre completo</th>
+                                        <th class="py-3 px-4">CURP</th>
+                                        <th class="py-3 px-4">Teléfono</th>
+                                        <th class="py-3 px-4">NSS</th>
+                                        <th class="py-3 px-4">Código WhatsApp</th>
+                                        <th class="py-3 px-4">Estado</th>
+                                        <th class="py-3 px-4 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-employees-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="admin-tab-reports" class="hidden pt-6 space-y-6">
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Reportes de Asistencia en CSV</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Filtra los registros por fecha o colaborador y descarga el archivo compatible con Excel (UTF-8 BOM).
+                                </p>
+                            </div>
+
+                            <button type="button" onclick="downloadAttendanceCSV()"
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span>Descargar Reporte CSV</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                            <div>
+                                <label for="filter-date-from" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                    Fecha desde
+                                </label>
+                                <input type="date" id="filter-date-from" onchange="renderReportsTable()"
+                                    class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="filter-date-to" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                    Fecha hasta
+                                </label>
+                                <input type="date" id="filter-date-to" onchange="renderReportsTable()"
+                                    class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="filter-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                    Colaborador
+                                </label>
+                                <select id="filter-employee-select" onchange="renderReportsTable()"
+                                    class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                                    <option value="">Todos los colaboradores</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="button" onclick="clearReportFilters()"
+                                class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                                Restablecer filtros
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                    <th class="py-3 px-3.5">Fecha</th>
+                                    <th class="py-3 px-3.5">Hora</th>
+                                    <th class="py-3 px-3.5">Movimiento</th>
+                                    <th class="py-3 px-3.5">Colaborador</th>
+                                    <th class="py-3 px-3.5">CURP</th>
+                                    <th class="py-3 px-3.5">NSS</th>
+                                    <th class="py-3 px-3.5">Teléfono</th>
+                                    <th class="py-3 px-3.5">GPS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-reports-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="admin-tab-admins" class="hidden pt-6 space-y-8">
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Conexión en la Nube con Supabase (PostgreSQL)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Conecta tu proyecto de Supabase para compartir registros, colaboradores y administradores desde cualquier dispositivo.
+                                </p>
+                            </div>
+
+                            <span id="cloud-sync-status-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700">
+                                ● Modo Local
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="supabase-url-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Supabase Project URL
+                                </label>
+                                <input type="url" id="supabase-url-input"
+                                    placeholder="https://tu-proyecto.supabase.co"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="supabase-key-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Supabase Anon Public Key
+                                </label>
+                                <input type="password" id="supabase-key-input"
+                                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" onclick="saveSupabaseConfig()"
+                                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Guardar y Conectar
+                            </button>
+                            <button type="button" onclick="syncWithSupabase(true)"
+                                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Sincronizar Ahora
+                            </button>
+                            <button type="button" onclick="clearSupabaseConfig()"
+                                class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition-all">
+                                Usar solo Modo Local
+                            </button>
+                            <button type="button" onclick="resetSingleEntryLimit()"
+                                class="px-4 py-2 rounded-xl bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold transition-all">
+                                Restablecer límite de 1 registro
+                            </button>
+                        </div>
+
+                        <p id="cloud-sync-feedback" class="text-xs text-slate-500">
+                            Sin conexión configurada: los datos se guardan localmente en este navegador.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Envío Automático de Código por WhatsApp (Webhook)</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Conecta un Webhook (n8n, Make, Zapier, Google Apps Script o servidor propio con WhatsApp Cloud API / Evolution / Twilio) para enviar el código en segundo plano automáticamente al dar de alta.
+                                </p>
+                            </div>
+
+                            <span id="wa-webhook-status-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800">
+                                ○ Respaldo wa.me (manual)
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="wa-webhook-url-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Webhook URL (POST JSON)
+                                </label>
+                                <input type="url" id="wa-webhook-url-input"
+                                    placeholder="https://tu-webhook.ejemplo.com/whatsapp-codigo"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="wa-webhook-token-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Token / API Key (Opcional)
+                                </label>
+                                <input type="password" id="wa-webhook-token-input"
+                                    placeholder="Bearer token o clave secreta del webhook"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button type="button" onclick="saveWhatsAppWebhookConfig()"
+                                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Guardar Envío Automático
+                            </button>
+                            <button type="button" onclick="testWhatsAppWebhook()"
+                                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Probar Envío
+                            </button>
+                            <button type="button" onclick="clearWhatsAppWebhookConfig()"
+                                class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition-all">
+                                Usar solo enlace wa.me
+                            </button>
+                        </div>
+
+                        <p id="wa-webhook-feedback" class="text-xs text-slate-500">
+                            Sin webhook configurado: al dar de alta se abrirá WhatsApp con el mensaje listo para enviar.
+                        </p>
+
+                        <details class="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-700">
+                            <summary class="font-bold text-indigo-700 cursor-pointer select-none">
+                                Ver script SQL para verificar/crear las tablas en Supabase (haz clic para desplegar)
+                            </summary>
+                            <p class="mt-2 text-slate-600">
+                                En tu panel de Supabase ve a <strong>SQL Editor &gt; New query</strong>, pega este código y haz clic en <strong>Run</strong> si aún no creaste o habilitaste estas tablas/políticas:
+                            </p>
+                            <pre class="mt-2 p-3 bg-slate-900 text-emerald-300 rounded-lg overflow-x-auto font-mono text-[11px] leading-relaxed select-all">create table if not exists public.colaboradores (
+  id text primary key,
+  name text not null,
+  curp text unique not null,
+  phone text,
+  nss text not null,
+  active boolean default true,
+  created_at text
+);
+
+create table if not exists public.usuarios_admin (
+  id text primary key,
+  full_name text not null,
+  username text unique not null,
+  password text not null,
+  role text default 'Administrador',
+  created_at text
+);
+
+create table if not exists public.registros_asistencia (
+  id text primary key,
+  date text not null,
+  time text not null,
+  type text not null,
+  employee_id text,
+  employee_name text not null,
+  curp text not null,
+  nss text not null,
+  phone text,
+  lat double precision,
+  lng double precision,
+  accuracy integer,
+  maps_url text
+);
+
+alter table public.colaboradores enable row level security;
+alter table public.usuarios_admin enable row level security;
+alter table public.registros_asistencia enable row level security;
+
+drop policy if exists "acceso_publico_colaboradores" on public.colaboradores;
+create policy "acceso_publico_colaboradores" on public.colaboradores for all using (true) with check (true);
+
+drop policy if exists "acceso_publico_admins" on public.usuarios_admin;
+create policy "acceso_publico_admins" on public.usuarios_admin for all using (true) with check (true);
+
+drop policy if exists "acceso_publico_registros" on public.registros_asistencia;
+create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);</pre>
+                        </details>
+                    </div>
+
+                    <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-5 text-xs sm:text-sm text-slate-700 space-y-2.5">
+                        <h3 class="text-sm sm:text-base font-bold text-indigo-950">
+                            Guía paso a paso para definir un administrador y una contraseña segura
+                        </h3>
+                        <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
+                            <li><strong>Define un nombre de usuario único:</strong> Usa un identificador claro para el responsable (por ejemplo, <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 font-mono text-xs">rh_sikat</code>) sin espacios.</li>
+                            <li><strong>Crea una contraseña segura:</strong> Combina al menos 12 caracteres incluyendo mayúsculas, minúsculas, números y símbolos.</li>
+                            <li><strong>Evita datos predecibles:</strong> No utilices fechas de nacimiento, nombres cortos ni contraseñas reutilizadas.</li>
+                            <li><strong>Revisa las cuentas activas:</strong> Crea tu cuenta administrativa y elimina cualquier cuenta temporal o inicial que ya no requieras.</li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6">
+                        <h4 class="text-base font-bold text-slate-900">Agregar Usuario Administrador</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Las cuentas creadas aquí tienen acceso al botón <strong>Administrar datos</strong>.
+                        </p>
+
+                        <form id="form-add-admin" onsubmit="handleAddAdminUser(event)" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label for="adm-input-fullname" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Nombre del responsable *
+                                </label>
+                                <input type="text" id="adm-input-fullname" required placeholder="Ej. Laura Patricia Sánchez"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="adm-input-username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Usuario *
+                                </label>
+                                <input type="text" id="adm-input-username" required placeholder="Ej. admin_rh"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div>
+                                <label for="adm-input-password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Contraseña *
+                                </label>
+                                <input type="password" id="adm-input-password" required minlength="6"
+                                    placeholder="Mínimo 6 caracteres (recomendado 12+)"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            </div>
+
+                            <div class="sm:col-span-3 flex justify-end">
+                                <button type="submit"
+                                    class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-xs transition-all active:scale-95">
+                                    + Guardar Usuario Administrador
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <h4 class="text-sm sm:text-base font-bold text-slate-900 mb-3">Usuarios Administradores Registrados</h4>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Responsable</th>
+                                        <th class="py-3 px-4">Usuario</th>
+                                        <th class="py-3 px-4">Fecha de alta</th>
+                                        <th class="py-3 px-4 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-5 mt-8">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <span class="font-semibold text-slate-700">SIKAT control de asistencia</span>
+            <span>Todos los derechos reservados</span>
+        </div>
+    </footer>
+
+    <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
+            <button type="button" onclick="closeLoginModal()" aria-label="Cerrar ventana"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">Acceso Administrativo</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Ingresa tu usuario y contraseña registrados para administrar datos.
+            </p>
+
+            <form id="form-admin-login" onsubmit="handleAdminLogin(event)" class="mt-5 space-y-4">
+                <div>
+                    <label for="login-username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Usuario
+                    </label>
+                    <input type="text" id="login-username" required autocomplete="username"
+                        placeholder="Ingresa tu usuario"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Contraseña
+                    </label>
+                    <input type="password" id="login-password" required autocomplete="current-password"
+                        placeholder="Ingresa tu contraseña"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <p id="login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                    Usuario o contraseña incorrectos.
+                </p>
+
+                <div class="pt-1 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeLoginModal()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                        Iniciar Sesión
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 animate-fade-in">
+            <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
+            <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 mt-2"></p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button type="button" onclick="closeConfirmModal()"
+                    class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
+                    Cancelar
+                </button>
+                <button id="confirm-modal-accept" type="button"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-bold">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var STORAGE_KEYS = {
+            EMPLOYEES: 'sikat_control_asistencia_employees_v2',
+            ADMINS: 'sikat_control_asistencia_admins_v2',
+            LOGS: 'sikat_control_asistencia_logs_v2',
+            SUPABASE_URL: 'sikat_supabase_url_v1',
+            SUPABASE_KEY: 'sikat_supabase_key_v1',
+            WHATSAPP_WEBHOOK_URL: 'sikat_whatsapp_webhook_url_v1',
+            WHATSAPP_WEBHOOK_TOKEN: 'sikat_whatsapp_webhook_token_v1'
+        };
+
+        // Pega aqui tu Project URL y Anon Public Key de Supabase para que queden conectados
+        // automaticamente en cualquier dispositivo donde abras el archivo:
+        var PRECONFIGURED_SUPABASE_URL = '';
+        var PRECONFIGURED_SUPABASE_KEY = '';
+
+        // Opcional: URL de webhook / automatizacion (Make, n8n, Zapier, Apps Script o backend)
+        // para enviar el WhatsApp en automatico en segundo plano sin abrir pestanas:
+        var PRECONFIGURED_WHATSAPP_WEBHOOK_URL = '';
+        var PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN = '';
+
+        // Modo de 1 registro por persona con el enlace:
+        // Si esta en true, cada persona (por dispositivo/navegador o por CURP) solo puede
+        // generar 1 registro de asistencia (salvo que un administrador reinicie o elimine el limite).
+        var SINGLE_ENTRY_PER_PERSON = false;
+        var ONE_ENTRY_STORAGE_KEY = 'sikat_single_entry_used_v1';
+
+        var DEFAULT_EMPLOYEES = [
+            {
+                id: 'EMP-1001',
+                name: 'Carlos Eduardo Mendoza Pérez',
+                curp: 'MEPC900315HJZRRN04',
+                phone: '3314589021',
+                nss: '48901529384',
+                accessCode: '482910',
+                active: true,
+                createdAt: '2026-01-10'
+            },
+            {
+                id: 'EMP-1002',
+                name: 'Ana Sofía Ramírez Torres',
+                curp: 'RATA940822MJCMLN08',
+                phone: '3329841102',
+                nss: '19948273645',
+                accessCode: '739154',
+                active: true,
+                createdAt: '2026-01-10'
+            }
+        ];
+
+        var DEFAULT_ADMINS = [
+            {
+                id: 'ADM-1',
+                fullName: 'Administrador del Sistema',
+                username: 'admin',
+                password: String.fromCharCode(97, 100, 109, 105, 110, 49, 50, 51),
+                role: 'Administrador',
+                createdAt: '2026-01-10'
+            }
+        ];
+
+        var state = {
+            employees: [],
+            admins: [],
+            logs: [],
+            supabaseUrl: '',
+            supabaseKey: '',
+            whatsappWebhookUrl: '',
+            whatsappWebhookToken: '',
+            syncing: false,
+            gps: {
+                active: false,
+                lat: null,
+                lng: null,
+                accuracy: null,
+                error: null
+            },
+            selectedEmployee: null,
+            currentAdmin: null,
+            watchId: null,
+            pendingConfirmCallback: null,
+            singleEntryUsed: false
+        };
+
+        window.addEventListener('DOMContentLoaded', function() {
+            loadInitialData();
+            startClock();
+            requestGPSLocation();
+            populateEmployeeDropdowns();
+            renderRecentLogs();
+            renderSupabaseConfigUI();
+            updateActionButtonsState();
+
+            if (isSupabaseConfigured()) {
+                syncWithSupabase(false);
+            }
+        });
+
+        function loadInitialData() {
+            try {
+                var rawEmployees = localStorage.getItem(STORAGE_KEYS.EMPLOYEES);
+                var rawAdmins = localStorage.getItem(STORAGE_KEYS.ADMINS);
+                var rawLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+                var savedUrl = localStorage.getItem(STORAGE_KEYS.SUPABASE_URL);
+                var savedKey = localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY);
+                var savedWaUrl = localStorage.getItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_URL);
+                var savedWaToken = localStorage.getItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_TOKEN);
+
+                state.employees = rawEmployees ? JSON.parse(rawEmployees) : DEFAULT_EMPLOYEES.slice();
+                state.admins = rawAdmins ? JSON.parse(rawAdmins) : DEFAULT_ADMINS.slice();
+                if (!Array.isArray(state.admins) || state.admins.length === 0) {
+                    state.admins = DEFAULT_ADMINS.slice();
+                }
+                state.logs = rawLogs ? JSON.parse(rawLogs) : [];
+
+                state.supabaseUrl = (PRECONFIGURED_SUPABASE_URL && PRECONFIGURED_SUPABASE_URL.trim())
+                    ? PRECONFIGURED_SUPABASE_URL.trim().replace(/\/$/, '')
+                    : ((savedUrl && savedUrl.trim()) ? savedUrl.trim().replace(/\/$/, '') : '');
+                state.supabaseKey = (PRECONFIGURED_SUPABASE_KEY && PRECONFIGURED_SUPABASE_KEY.trim())
+                    ? PRECONFIGURED_SUPABASE_KEY.trim()
+                    : ((savedKey && savedKey.trim()) ? savedKey.trim() : '');
+                state.whatsappWebhookUrl = (PRECONFIGURED_WHATSAPP_WEBHOOK_URL && PRECONFIGURED_WHATSAPP_WEBHOOK_URL.trim())
+                    ? PRECONFIGURED_WHATSAPP_WEBHOOK_URL.trim()
+                    : ((savedWaUrl && savedWaUrl.trim()) ? savedWaUrl.trim() : '');
+                state.whatsappWebhookToken = (PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN && PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN.trim())
+                    ? PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN.trim()
+                    : ((savedWaToken && savedWaToken.trim()) ? savedWaToken.trim() : '');
+
+                if (!rawEmployees) saveEmployees();
+                if (!rawAdmins) saveAdmins();
+                state.singleEntryUsed = localStorage.getItem(ONE_ENTRY_STORAGE_KEY) === 'true';
+            } catch (err) {
+                console.error('Error al cargar datos iniciales:', err);
+                state.employees = DEFAULT_EMPLOYEES.slice();
+                state.admins = DEFAULT_ADMINS.slice();
+                state.logs = [];
+            }
+        }
+
+        function isSupabaseConfigured() {
+            return Boolean(state.supabaseUrl && state.supabaseKey);
+        }
+
+        function saveEmployees() {
+            localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(state.employees));
+        }
+
+        function saveAdmins() {
+            localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(state.admins));
+        }
+
+        function saveLogs() {
+            localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+        }
+
+        function startClock() {
+            var update = function() {
+                var now = new Date();
+                var clockEl = document.getElementById('live-clock');
+                var dateEl = document.getElementById('live-date');
+
+                if (clockEl) {
+                    clockEl.textContent = now.toLocaleTimeString('es-MX', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    });
+                }
+
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('es-MX', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                }
+            };
+
+            update();
+            setInterval(update, 1000);
+        }
+
+        function requestGPSLocation() {
+            var statusDot = document.getElementById('gps-status-dot');
+            var statusMsg = document.getElementById('gps-status-message');
+            var lockText = document.getElementById('gps-lock-text');
+            var mapsLink = document.getElementById('gps-maps-link');
+
+            if (!('geolocation' in navigator)) {
+                state.gps.active = false;
+                state.gps.error = 'Este navegador no soporta geolocalización GPS.';
+                if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-rose-600';
+                if (statusMsg) statusMsg.textContent = state.gps.error;
+                if (lockText) {
+                    lockText.className = 'font-semibold text-rose-600';
+                    lockText.textContent = 'Estado: GPS no disponible — Botones de registro bloqueados';
+                }
+                if (mapsLink) mapsLink.classList.add('hidden');
+                updateActionButtonsState();
+                return;
+            }
+
+            if (state.watchId !== null) {
+                navigator.geolocation.clearWatch(state.watchId);
+                state.watchId = null;
+            }
+
+            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-amber-500 animate-pulse';
+            if (statusMsg) statusMsg.textContent = 'Obteniendo coordenadas GPS del dispositivo...';
+
+            var options = {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 10000
+            };
+
+            navigator.geolocation.getCurrentPosition(
+                function(pos) { onGPSSuccess(pos); },
+                function(err) {
+                    if (!state.gps.active) {
+                        onGPSError(err);
+                    }
+                },
+                options
+            );
+
+            state.watchId = navigator.geolocation.watchPosition(
+                function(pos) { onGPSSuccess(pos); },
+                function(err) {
+                    if (!state.gps.active) {
+                        onGPSError(err);
+                    }
+                },
+                options
+            );
+        }
+
+        function onGPSSuccess(position) {
+            var coords = position.coords;
+            var latitude = coords.latitude;
+            var longitude = coords.longitude;
+            var accuracy = coords.accuracy;
+
+            if (typeof latitude !== 'number' || typeof longitude !== 'number' || isNaN(latitude) || isNaN(longitude)) {
+                onGPSError({ code: 2, message: 'Coordenadas GPS inválidas.' });
+                return;
+            }
+
+            state.gps.active = true;
+            state.gps.lat = Number(latitude.toFixed(6));
+            state.gps.lng = Number(longitude.toFixed(6));
+            state.gps.accuracy = typeof accuracy === 'number' ? Math.round(accuracy) : 0;
+            state.gps.error = null;
+
+            var statusDot = document.getElementById('gps-status-dot');
+            var statusMsg = document.getElementById('gps-status-message');
+            var latEl = document.getElementById('gps-lat');
+            var lngEl = document.getElementById('gps-lng');
+            var accEl = document.getElementById('gps-accuracy');
+            var lockText = document.getElementById('gps-lock-text');
+            var mapsLink = document.getElementById('gps-maps-link');
+
+            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500';
+            if (statusMsg) statusMsg.textContent = 'Ubicación GPS verificada y lista para registrar asistencia.';
+            if (latEl) latEl.textContent = state.gps.lat.toFixed(6);
+            if (lngEl) lngEl.textContent = state.gps.lng.toFixed(6);
+            if (accEl) accEl.textContent = '+/-' + state.gps.accuracy + ' m';
+
+            if (lockText) {
+                lockText.className = 'font-semibold text-emerald-700';
+                lockText.textContent = 'Estado: GPS activo y verificado';
+            }
+
+            if (mapsLink) {
+                mapsLink.href = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
+                mapsLink.classList.remove('hidden');
+            }
+
+            updateActionButtonsState();
+        }
+
+        function onGPSError(error) {
+            state.gps.active = false;
+            state.gps.lat = null;
+            state.gps.lng = null;
+            state.gps.accuracy = null;
+
+            var msg = 'No se pudo obtener la ubicación GPS.';
+            if (error && error.code === 1) {
+                msg = 'Permiso de ubicación denegado. Activa la ubicación en tu navegador y recarga la página.';
+            } else if (error && error.code === 2) {
+                msg = 'Señal GPS no disponible en este momento. Verifica la ubicación del sistema o pulsa "Actualizar GPS".';
+            } else if (error && error.code === 3) {
+                msg = 'Tiempo de espera agotado al buscar señal GPS. Pulsa "Actualizar GPS".';
+            }
+            state.gps.error = msg;
+
+            var statusDot = document.getElementById('gps-status-dot');
+            var statusMsg = document.getElementById('gps-status-message');
+            var latEl = document.getElementById('gps-lat');
+            var lngEl = document.getElementById('gps-lng');
+            var accEl = document.getElementById('gps-accuracy');
+            var lockText = document.getElementById('gps-lock-text');
+            var mapsLink = document.getElementById('gps-maps-link');
+
+            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-rose-600';
+            if (statusMsg) statusMsg.textContent = msg;
+            if (latEl) latEl.textContent = '--.------';
+            if (lngEl) lngEl.textContent = '--.------';
+            if (accEl) accEl.textContent = 'No disponible';
+            if (lockText) {
+                lockText.className = 'font-semibold text-rose-600';
+                lockText.textContent = 'Estado: GPS inactivo — Botones de registro bloqueados';
+            }
+            if (mapsLink) mapsLink.classList.add('hidden');
+
+            updateActionButtonsState();
+        }
+
+        function populateEmployeeDropdowns() {
+            var selectEl = document.getElementById('employee-select');
+            var hintEl = document.getElementById('no-active-employees-hint');
+            var filterSelectEl = document.getElementById('filter-employee-select');
+
+            var activeEmployees = state.employees.filter(function(emp) { return Boolean(emp.active); });
+
+            if (selectEl) {
+                var currentVal = selectEl.value;
+                selectEl.innerHTML = '<option value="">-- Selecciona un colaborador registrado --</option>';
+
+                activeEmployees.forEach(function(emp) {
+                    var opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = emp.name + ' — NSS: ' + emp.nss;
+                    selectEl.appendChild(opt);
+                });
+
+                if (currentVal && activeEmployees.some(function(e) { return e.id === currentVal; })) {
+                    selectEl.value = currentVal;
+                } else {
+                    clearSelectedEmployee();
+                }
+            }
+
+            if (hintEl) {
+                hintEl.classList.toggle('hidden', activeEmployees.length > 0);
+            }
+
+            if (filterSelectEl) {
+                var prevFilter = filterSelectEl.value;
+                filterSelectEl.innerHTML = '<option value="">Todos los colaboradores</option>';
+                state.employees.forEach(function(emp) {
+                    var opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = emp.name + ' (' + emp.curp + ')';
+                    filterSelectEl.appendChild(opt);
+                });
+                if (prevFilter) {
+                    filterSelectEl.value = prevFilter;
+                }
+            }
+
+            updateActionButtonsState();
+        }
+
+        function handleEmployeeSelect() {
+            var selectEl = document.getElementById('employee-select');
+            var curpDisplayEl = document.getElementById('employee-curp-display');
+            var empId = selectEl ? selectEl.value : '';
+
+            if (!empId) {
+                clearSelectedEmployee();
+                return;
+            }
+
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId && Boolean(state.employees[i].active)) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+
+            if (!emp) {
+                clearSelectedEmployee();
+                showToast('El colaborador seleccionado no está activo en el padrón.', 'error');
+                return;
+            }
+
+            state.selectedEmployee = emp;
+            if (curpDisplayEl) {
+                curpDisplayEl.value = emp.curp;
+            }
+
+            var parts = emp.name.trim().split(/\s+/);
+            var initials = ((parts[0] && parts[0][0]) || '') + ((parts[1] && parts[1][0]) || '');
+
+            document.getElementById('emp-avatar').textContent = initials.toUpperCase() || 'CB';
+            document.getElementById('emp-name').textContent = emp.name;
+            document.getElementById('emp-curp').textContent = emp.curp;
+            document.getElementById('emp-nss').textContent = emp.nss;
+            document.getElementById('verified-employee-card').classList.remove('hidden');
+
+            updateActionButtonsState();
+        }
+
+        function generateRandomAccessCode() {
+            var num = Math.floor(100000 + Math.random() * 900000);
+            return String(num);
+        }
+
+        function formatWhatsAppPhone(phone) {
+            var digits = String(phone || '').replace(/[^0-9]/g, '');
+            if (!digits) return '';
+            if (digits.length === 10) return '52' + digits;
+            return digits;
+        }
+
+        function buildWhatsAppMessage(employee) {
+            return 'SIKAT control de asistencia: Hola ' + employee.name + ', tu código personal de acceso para registrar asistencia es: ' + employee.accessCode + '. No lo compartas.';
+        }
+
+        function sendWhatsAppAccessCode(employee, options) {
+            var opts = options || {};
+            var waPhone = formatWhatsAppPhone(employee.phone);
+            var text = buildWhatsAppMessage(employee);
+
+            if (!waPhone) {
+                showToast('El colaborador no tiene un número de teléfono válido para WhatsApp.', 'error');
+                return Promise.resolve({ ok: false, reason: 'no_phone' });
+            }
+
+            var webhookUrl = (state.whatsappWebhookUrl || '').trim();
+            if (webhookUrl) {
+                var headers = { 'Content-Type': 'application/json' };
+                if (state.whatsappWebhookToken) {
+                    headers['Authorization'] = 'Bearer ' + state.whatsappWebhookToken;
+                    headers['x-webhook-token'] = state.whatsappWebhookToken;
+                }
+
+                var payload = {
+                    event: 'employee_access_code',
+                    timestamp: new Date().toISOString(),
+                    employee: {
+                        id: employee.id,
+                        name: employee.name,
+                        curp: employee.curp,
+                        nss: employee.nss,
+                        phone: employee.phone,
+                        whatsappPhone: waPhone,
+                        accessCode: employee.accessCode
+                    },
+                    message: text
+                };
+
+                return fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                }).then(function(res) {
+                    if (!res.ok) {
+                        throw new Error('HTTP ' + res.status);
+                    }
+                    if (!opts.silent) {
+                        showToast('Código ' + employee.accessCode + ' enviado automáticamente por WhatsApp al ' + employee.phone + '.', 'success');
+                    }
+                    return { ok: true, mode: 'webhook' };
+                }).catch(function(err) {
+                    console.warn('Error en envío automático por webhook:', err);
+                    if (opts.openFallback !== false) {
+                        var waUrl = 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(text);
+                        window.open(waUrl, '_blank', 'noopener,noreferrer');
+                    }
+                    if (!opts.silent) {
+                        showToast('No se pudo enviar por webhook (' + err.message + '). Se abrió WhatsApp como respaldo.', 'error');
+                    }
+                    return { ok: false, mode: 'fallback', error: err.message };
+                });
+            }
+
+            if (opts.openFallback !== false) {
+                var waUrl = 'https://wa.me/' + waPhone + '?text=' + encodeURIComponent(text);
+                window.open(waUrl, '_blank', 'noopener,noreferrer');
+            }
+            if (!opts.silent) {
+                showToast('Código ' + employee.accessCode + ' generado. Configura el Webhook de WhatsApp para envío sin abrir pestañas.', 'info');
+            }
+            return Promise.resolve({ ok: true, mode: 'wa_link' });
+        }
+
+        function clearSelectedEmployee() {
+            state.selectedEmployee = null;
+            var selectEl = document.getElementById('employee-select');
+            var curpDisplayEl = document.getElementById('employee-curp-display');
+            var codeInputEl = document.getElementById('employee-code-input');
+            var cardEl = document.getElementById('verified-employee-card');
+
+            if (selectEl) selectEl.value = '';
+            if (curpDisplayEl) curpDisplayEl.value = '';
+            if (codeInputEl) codeInputEl.value = '';
+            if (cardEl) cardEl.classList.add('hidden');
+
+            updateActionButtonsState();
+        }
+
+        function updateActionButtonsState() {
+            var btnIn = document.getElementById('btn-check-in');
+            var btnOut = document.getElementById('btn-check-out');
+            var banner = document.getElementById('lock-reason-banner');
+
+            var matchedEmployee = null;
+            if (state.selectedEmployee) {
+                for (var i = 0; i < state.employees.length; i++) {
+                    if (state.employees[i].id === state.selectedEmployee.id && Boolean(state.employees[i].active)) {
+                        matchedEmployee = state.employees[i];
+                        break;
+                    }
+                }
+            }
+            var isEmployeeValid = Boolean(matchedEmployee);
+            var codeInputEl = document.getElementById('employee-code-input');
+            var codeStatusEl = document.getElementById('employee-code-status');
+            var enteredCode = codeInputEl ? codeInputEl.value.trim() : '';
+            var expectedCode = matchedEmployee ? String(matchedEmployee.accessCode || '') : '';
+            var isCodeValid = Boolean(isEmployeeValid && enteredCode && expectedCode && enteredCode === expectedCode);
+
+            if (codeStatusEl) {
+                if (!enteredCode) {
+                    codeStatusEl.className = 'text-xs font-semibold text-amber-800';
+                    codeStatusEl.textContent = 'Ingresa tu código para validar tu identidad antes de registrar.';
+                } else if (isCodeValid) {
+                    codeStatusEl.className = 'text-xs font-semibold text-emerald-700';
+                    codeStatusEl.textContent = '✓ Código verificado para ' + matchedEmployee.name + '.';
+                } else {
+                    codeStatusEl.className = 'text-xs font-semibold text-rose-600';
+                    codeStatusEl.textContent = '✕ Código incorrecto para el colaborador seleccionado.';
+                }
+            }
+
+            var isGpsValid = Boolean(
+                state.gps.active &&
+                state.gps.lat !== null &&
+                state.gps.lng !== null
+            );
+
+            var hasAlreadyRegistered = SINGLE_ENTRY_PER_PERSON && hasPersonAlreadyRegistered(state.selectedEmployee);
+            var canRegister = isGpsValid && isEmployeeValid && isCodeValid && !hasAlreadyRegistered;
+
+            if (btnIn) btnIn.disabled = !canRegister;
+            if (btnOut) btnOut.disabled = !canRegister;
+
+            if (!banner) return;
+
+            if (hasAlreadyRegistered) {
+                banner.className = 'bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-indigo-800 font-medium';
+                banner.innerHTML = '<strong>Límite alcanzado (1 registro por persona):</strong> Ya se generó el registro permitido para este enlace/colaborador.';
+            } else if (canRegister) {
+                banner.className = 'bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-emerald-800 font-medium';
+                banner.innerHTML = 'Identidad confirmada para <strong>' + escapeHTML(matchedEmployee.name) + '</strong> con GPS activo.';
+            } else if (!isGpsValid && !isEmployeeValid) {
+                banner.className = 'bg-slate-100 border border-slate-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-slate-600 font-medium';
+                banner.innerHTML = 'Para habilitar los botones debes: <strong>1) Activar el GPS</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código</strong>.';
+            } else if (!isGpsValid) {
+                banner.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-rose-700 font-medium';
+                banner.innerHTML = '<strong>GPS obligatorio:</strong> La ubicación GPS debe estar activa para registrar ingreso o salida.';
+            } else if (!isEmployeeValid) {
+                banner.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-amber-800 font-medium';
+                banner.innerHTML = '<strong>Colaborador requerido:</strong> Selecciona un colaborador activo de la lista desplegable.';
+            } else if (!enteredCode) {
+                banner.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-amber-800 font-medium';
+                banner.innerHTML = '<strong>Código requerido:</strong> Escribe el código personal enviado por WhatsApp a <strong>' + escapeHTML(matchedEmployee.name) + '</strong>.';
+            } else {
+                banner.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-rose-700 font-medium';
+                banner.innerHTML = '<strong>Código no coincide:</strong> El código ingresado no corresponde a <strong>' + escapeHTML(matchedEmployee.name) + '</strong>. No puedes registrar por otro colaborador.';
+            }
+        }
+
+        function hasPersonAlreadyRegistered(employee) {
+            if (!SINGLE_ENTRY_PER_PERSON) return false;
+            if (state.singleEntryUsed) return true;
+            if (employee && employee.curp) {
+                var targetCurp = String(employee.curp).toUpperCase();
+                var existsForEmployee = state.logs.some(function(log) {
+                    return String(log.curp || '').toUpperCase() === targetCurp;
+                });
+                if (existsForEmployee) return true;
+            }
+            return false;
+        }
+
+        function markSingleEntryUsed() {
+            state.singleEntryUsed = true;
+            try {
+                localStorage.setItem(ONE_ENTRY_STORAGE_KEY, 'true');
+            } catch (e) {}
+        }
+
+        function resetSingleEntryLimit() {
+            state.singleEntryUsed = false;
+            try {
+                localStorage.removeItem(ONE_ENTRY_STORAGE_KEY);
+            } catch (e) {}
+            updateActionButtonsState();
+            showToast('Límite desactivado: se permiten múltiples registros.', 'info');
+        }
+
+        function registerAttendance(movementType) {
+            var activeEmp = null;
+            if (state.selectedEmployee) {
+                for (var i = 0; i < state.employees.length; i++) {
+                    if (state.employees[i].id === state.selectedEmployee.id && Boolean(state.employees[i].active)) {
+                        activeEmp = state.employees[i];
+                        break;
+                    }
+                }
+            }
+
+            if (!activeEmp) {
+                showToast('Solo colaboradores activos registrados pueden marcar asistencia.', 'error');
+                clearSelectedEmployee();
+                return;
+            }
+
+            var codeInputEl = document.getElementById('employee-code-input');
+            var enteredCode = codeInputEl ? codeInputEl.value.trim() : '';
+            if (!enteredCode || enteredCode !== String(activeEmp.accessCode || '')) {
+                showToast('Código incorrecto: no puedes generar registros sin el código personal del colaborador seleccionado.', 'error');
+                updateActionButtonsState();
+                return;
+            }
+
+            if (!state.gps.active || state.gps.lat === null || state.gps.lng === null) {
+                showToast('El GPS es obligatorio y debe estar activo para registrar.', 'error');
+                requestGPSLocation();
+                return;
+            }
+
+            if (SINGLE_ENTRY_PER_PERSON && hasPersonAlreadyRegistered(activeEmp)) {
+                showToast('Esta persona o enlace ya generó su registro único permitido.', 'error');
+                updateActionButtonsState();
+                return;
+            }
+
+            var now = new Date();
+            var year = now.getFullYear();
+            var month = String(now.getMonth() + 1);
+            if (month.length < 2) month = '0' + month;
+            var day = String(now.getDate());
+            if (day.length < 2) day = '0' + day;
+            var dateISO = year + '-' + month + '-' + day;
+
+            var timeStr = now.toLocaleTimeString('es-MX', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+
+            var mapsUrl = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
+
+            var record = {
+                id: 'REG-' + Date.now(),
+                date: dateISO,
+                time: timeStr,
+                type: movementType,
+                employeeId: activeEmp.id,
+                employeeName: activeEmp.name,
+                curp: activeEmp.curp,
+                nss: activeEmp.nss,
+                phone: activeEmp.phone || '',
+                lat: state.gps.lat,
+                lng: state.gps.lng,
+                accuracy: state.gps.accuracy !== null && state.gps.accuracy !== undefined ? state.gps.accuracy : 0,
+                mapsUrl: mapsUrl
+            };
+
+            state.logs.unshift(record);
+            saveLogs();
+            if (SINGLE_ENTRY_PER_PERSON) {
+                markSingleEntryUsed();
+            }
+            renderRecentLogs();
+            if (state.currentAdmin) {
+                renderReportsTable();
+            }
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('registros_asistencia', 'POST', {
+                    id: record.id,
+                    date: record.date,
+                    time: record.time,
+                    type: record.type,
+                    employee_id: record.employeeId,
+                    employee_name: record.employeeName,
+                    curp: record.curp,
+                    nss: record.nss,
+                    phone: record.phone,
+                    lat: record.lat,
+                    lng: record.lng,
+                    accuracy: record.accuracy,
+                    maps_url: record.mapsUrl
+                }).catch(function(err) {
+                    console.warn('Error al guardar asistencia en Supabase:', err);
+                    showToast('Guardado local; revisa la conexión con Supabase.', 'error');
+                });
+            }
+
+            var label = movementType === 'ENTRADA' ? 'Ingreso' : 'Salida';
+            showToast(label + ' registrado para ' + activeEmp.name + ' (' + timeStr + ').', 'success');
+            clearSelectedEmployee();
+        }
+
+        function renderRecentLogs() {
+            var tbody = document.getElementById('recent-logs-tbody');
+            var countBadge = document.getElementById('recent-logs-count');
+
+            if (countBadge) {
+                countBadge.textContent = state.logs.length + ' ' + (state.logs.length === 1 ? 'registro' : 'registros');
+            }
+
+            if (!tbody) return;
+
+            var recent = state.logs.slice(0, 10);
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Aún no hay registros de ingreso o salida.</td></tr>';
+                return;
+            }
+
+            var htmlRows = recent.map(function(log) {
+                var isEntry = log.type === 'ENTRADA';
+                var badgeClass = isEntry
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                var label = isEntry ? 'Ingreso' : 'Salida';
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<span class="font-semibold text-slate-800">' + escapeHTML(log.date) + '</span>' +
+                        '<span class="text-slate-500 ml-1.5">' + escapeHTML(log.time) + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 whitespace-nowrap">' +
+                        '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ' + badgeClass + '">' + label + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' +
+                        '<div>' + escapeHTML(log.curp) + '</div>' +
+                        '<div class="text-slate-400">NSS: ' + escapeHTML(log.nss) + '</div>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<div class="text-slate-700">' + escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) + '</div>' +
+                        '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline font-sans font-semibold">' +
+                            'Google Maps (+/-' + escapeHTML(String(log.accuracy)) + 'm)' +
+                        '</a>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function openLoginModal() {
+            var modal = document.getElementById('login-modal');
+            var form = document.getElementById('form-admin-login');
+            var errMsg = document.getElementById('login-error-msg');
+            if (form) form.reset();
+            if (errMsg) errMsg.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                setTimeout(function() {
+                    var userInput = document.getElementById('login-username');
+                    if (userInput) userInput.focus();
+                }, 50);
+            }
+        }
+
+        function closeLoginModal() {
+            var modal = document.getElementById('login-modal');
+            var errMsg = document.getElementById('login-error-msg');
+            if (errMsg) errMsg.classList.add('hidden');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            var usernameInput = document.getElementById('login-username').value.trim();
+            var passwordInput = document.getElementById('login-password').value;
+            var errMsg = document.getElementById('login-error-msg');
+
+            var matchedAdmin = null;
+            for (var i = 0; i < state.admins.length; i++) {
+                var adm = state.admins[i];
+                if (adm.username.toLowerCase() === usernameInput.toLowerCase() && adm.password === passwordInput) {
+                    matchedAdmin = adm;
+                    break;
+                }
+            }
+
+            if (!matchedAdmin) {
+                if (errMsg) errMsg.classList.remove('hidden');
+                showToast('Usuario o contraseña inválidos.', 'error');
+                return;
+            }
+
+            state.currentAdmin = matchedAdmin;
+            closeLoginModal();
+
+            document.getElementById('checker-view').classList.add('hidden');
+            document.getElementById('admin-panel').classList.remove('hidden');
+            document.getElementById('btn-open-admin').classList.add('hidden');
+            document.getElementById('btn-logout-admin').classList.remove('hidden');
+
+            var badge = document.getElementById('admin-active-badge');
+            var badgeName = document.getElementById('admin-active-name');
+            if (badge && badgeName) {
+                badgeName.textContent = matchedAdmin.username;
+                badge.classList.remove('hidden');
+            }
+
+            switchAdminTab('employees');
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+            renderReportsTable();
+            renderAdminUsersTable();
+            renderSupabaseConfigUI();
+
+            showToast('Sesión iniciada como ' + matchedAdmin.fullName + '.', 'success');
+        }
+
+        function logoutAdmin() {
+            state.currentAdmin = null;
+            returnToChecker();
+            document.getElementById('btn-open-admin').classList.remove('hidden');
+            document.getElementById('btn-logout-admin').classList.add('hidden');
+            document.getElementById('admin-active-badge').classList.add('hidden');
+            showToast('Sesión administrativa cerrada.', 'info');
+        }
+
+        function returnToChecker() {
+            document.getElementById('admin-panel').classList.add('hidden');
+            document.getElementById('checker-view').classList.remove('hidden');
+            populateEmployeeDropdowns();
+            renderRecentLogs();
+        }
+
+        function switchAdminTab(tabName) {
+            var tabs = ['employees', 'reports', 'admins'];
+            tabs.forEach(function(t) {
+                var section = document.getElementById('admin-tab-' + t);
+                var btn = document.getElementById('tab-btn-' + t);
+                var isActive = t === tabName;
+
+                if (section) section.classList.toggle('hidden', !isActive);
+                if (btn) {
+                    btn.className = isActive
+                        ? 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-xs transition-all'
+                        : 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
+                }
+            });
+
+            if (tabName === 'employees') renderAdminEmployeesTable();
+            if (tabName === 'reports') {
+                populateEmployeeDropdowns();
+                renderReportsTable();
+            }
+            if (tabName === 'admins') {
+                renderAdminUsersTable();
+                renderSupabaseConfigUI();
+            }
+        }
+
+        function handleAddEmployee(e) {
+            e.preventDefault();
+
+            var name = document.getElementById('emp-input-name').value.trim();
+            var curp = document.getElementById('emp-input-curp').value.trim().toUpperCase();
+            var phone = document.getElementById('emp-input-phone').value.trim();
+            var nss = document.getElementById('emp-input-nss').value.trim();
+
+            if (!name) {
+                showToast('Ingresa el nombre completo del colaborador.', 'error');
+                return;
+            }
+            if (!/^[A-Z0-9]{18}$/.test(curp)) {
+                showToast('La CURP debe tener exactamente 18 caracteres alfanuméricos.', 'error');
+                return;
+            }
+            if (!/^[0-9]{11}$/.test(nss)) {
+                showToast('El NSS debe contener exactamente 11 dígitos numéricos.', 'error');
+                return;
+            }
+            if (phone.length < 7) {
+                showToast('Ingresa un número de teléfono válido.', 'error');
+                return;
+            }
+
+            var duplicate = state.employees.some(function(emp) { return emp.curp.toUpperCase() === curp; });
+            if (duplicate) {
+                showToast('Ya existe un colaborador registrado con esa CURP.', 'error');
+                return;
+            }
+
+            var randomCode = generateRandomAccessCode();
+            var newEmp = {
+                id: 'EMP-' + Date.now(),
+                name: name,
+                curp: curp,
+                phone: phone,
+                nss: nss,
+                accessCode: randomCode,
+                active: true,
+                createdAt: new Date().toISOString().slice(0, 10)
+            };
+
+            state.employees.unshift(newEmp);
+            saveEmployees();
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('colaboradores', 'POST', {
+                    id: newEmp.id,
+                    name: newEmp.name,
+                    curp: newEmp.curp,
+                    phone: newEmp.phone,
+                    nss: newEmp.nss,
+                    active: newEmp.active,
+                    created_at: newEmp.createdAt
+                }).catch(function(err) {
+                    console.warn('Error al sincronizar empleado:', err);
+                });
+            }
+
+            document.getElementById('form-add-employee').reset();
+            showToast('Alta completa para "' + name + '" (Código: ' + randomCode + '). Enviando por WhatsApp...', 'info');
+            sendWhatsAppAccessCode(newEmp);
+        }
+
+        function toggleEmployeeStatus(empId) {
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+            if (!emp) return;
+
+            emp.active = !emp.active;
+            saveEmployees();
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(emp.id), 'PATCH', {
+                    active: emp.active
+                }).catch(function(err) {
+                    console.warn('Error al actualizar estado en Supabase:', err);
+                });
+            }
+
+            showToast('Estado de ' + emp.name + ' cambiado a ' + (emp.active ? 'Activo' : 'Inactivo') + '.', 'info');
+        }
+
+        function confirmDeleteEmployee(empId) {
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+            if (!emp) return;
+
+            openConfirmModal(
+                'Eliminar colaborador',
+                '¿Deseas eliminar a ' + emp.name + ' (CURP: ' + emp.curp + ') del padrón de colaboradores?',
+                function() {
+                    state.employees = state.employees.filter(function(e) { return e.id !== empId; });
+                    if (state.selectedEmployee && state.selectedEmployee.id === empId) {
+                        clearSelectedEmployee();
+                    }
+                    saveEmployees();
+                    renderAdminEmployeesTable();
+                    populateEmployeeDropdowns();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'DELETE').catch(function(err) {
+                            console.warn('Error al eliminar empleado en Supabase:', err);
+                        });
+                    }
+
+                    showToast('Colaborador eliminado.', 'info');
+                }
+            );
+        }
+
+
+        function sendWhatsAppById(empId) {
+            var emp = state.employees.find(function(e) { return e.id === empId; });
+            if (!emp) return;
+            if (!emp.accessCode) {
+                emp.accessCode = generateRandomAccessCode();
+                saveEmployees();
+                renderAdminEmployeesTable();
+            }
+            sendWhatsAppAccessCode(emp);
+        }
+
+        function renderAdminEmployeesTable() {
+            var tbody = document.getElementById('admin-employees-tbody');
+            var badge = document.getElementById('employees-total-badge');
+
+            if (badge) {
+                badge.textContent = state.employees.length + ' ' + (state.employees.length === 1 ? 'colaborador' : 'colaboradores');
+            }
+
+            if (!tbody) return;
+
+            if (state.employees.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay colaboradores dados de alta. Utiliza el formulario superior para agregar uno.</td></tr>';
+                return;
+            }
+
+            var htmlRows = state.employees.map(function(emp) {
+                var statusBadge = emp.active
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Activo</span>'
+                    : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">Inactivo</span>';
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(emp.name) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.curp) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.phone) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.nss) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">' +
+                        '<span>' + escapeHTML(emp.accessCode || '------') + '</span> ' +
+                        '<button type="button" onclick="sendWhatsAppById('' + escapeHTML(emp.id) + '')" class="ml-1 text-[11px] font-sans font-semibold text-emerald-700 hover:underline">WhatsApp</button>' +
+                    '</td>' +
+                    '<td class="py-3 px-4">' + statusBadge + '</td>' +
+                    '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">' +
+                        '<button type="button" onclick="toggleEmployeeStatus('' + escapeHTML(emp.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">' +
+                            (emp.active ? 'Desactivar' : 'Activar') +
+                        '</button>' +
+                        '<button type="button" onclick="confirmDeleteEmployee('' + escapeHTML(emp.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">' +
+                            'Eliminar' +
+                        '</button>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function getFilteredLogs() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var empEl = document.getElementById('filter-employee-select');
+            var fromDate = fromEl ? fromEl.value : '';
+            var toDate = toEl ? toEl.value : '';
+            var empId = empEl ? empEl.value : '';
+
+            return state.logs.filter(function(log) {
+                if (fromDate && log.date < fromDate) return false;
+                if (toDate && log.date > toDate) return false;
+                if (empId && log.employeeId !== empId) return false;
+                return true;
+            });
+        }
+
+        function clearReportFilters() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var empEl = document.getElementById('filter-employee-select');
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            if (empEl) empEl.value = '';
+            renderReportsTable();
+        }
+
+        function renderReportsTable() {
+            var tbody = document.getElementById('admin-reports-tbody');
+            if (!tbody) return;
+
+            var filtered = getFilteredLogs();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No se encontraron registros que coincidan con los filtros seleccionados.</td></tr>';
+                return;
+            }
+
+            var htmlRows = filtered.map(function(log) {
+                var isEntry = log.type === 'ENTRADA';
+                var badgeClass = isEntry
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800';
+                var label = isEntry ? 'Ingreso' : 'Salida';
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
+                    '<td class="py-3 px-3.5 whitespace-nowrap">' +
+                        '<span class="inline-flex px-2 py-0.5 rounded-full text-xs font-bold ' + badgeClass + '">' + label + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.curp) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.nss) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.phone || '--') + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline">' +
+                            escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) +
+                        '</a>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function downloadAttendanceCSV() {
+            var filtered = getFilteredLogs();
+            if (filtered.length === 0) {
+                showToast('No hay registros para exportar con los filtros actuales.', 'error');
+                return;
+            }
+
+            var headers = [
+                'ID Registro',
+                'Fecha',
+                'Hora',
+                'Tipo de Movimiento',
+                'Nombre Completo',
+                'CURP',
+                'NSS',
+                'Telefono',
+                'Latitud',
+                'Longitud',
+                'Precision (m)',
+                'Enlace Google Maps'
+            ];
+
+            var escapeCSV = function(val) {
+                var str = String(val !== null && val !== undefined ? val : '');
+                return '"' + str.replace(/"/g, '""') + '"';
+            };
+
+            var dataLines = filtered.map(function(log) {
+                var mov = log.type === 'ENTRADA' ? 'Ingreso' : 'Salida';
+                var mapsUrl = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+                return [
+                    log.id,
+                    log.date,
+                    log.time,
+                    mov,
+                    log.employeeName,
+                    log.curp,
+                    log.nss,
+                    log.phone || '',
+                    log.lat,
+                    log.lng,
+                    log.accuracy !== undefined ? log.accuracy : '',
+                    mapsUrl
+                ].map(escapeCSV).join(',');
+            });
+
+            var lines = [headers.map(escapeCSV).join(',')].concat(dataLines);
+            var csvContent = '﻿' + lines.join('
+');
+            var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+
+            var today = new Date().toISOString().slice(0, 10);
+            var filename = 'SIKAT control de asistencia - Reporte ' + today + '.csv';
+
+            var link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Reporte "' + filename + '" descargado.', 'success');
+        }
+
+        function handleAddAdminUser(e) {
+            e.preventDefault();
+
+            var fullName = document.getElementById('adm-input-fullname').value.trim();
+            var username = document.getElementById('adm-input-username').value.trim();
+            var password = document.getElementById('adm-input-password').value;
+
+            if (!fullName || !username || !password) {
+                showToast('Completa todos los campos del usuario administrador.', 'error');
+                return;
+            }
+            if (/\s/.test(username)) {
+                showToast('El nombre de usuario no debe contener espacios.', 'error');
+                return;
+            }
+            if (password.length < 6) {
+                showToast('La contraseña debe tener al menos 6 caracteres.', 'error');
+                return;
+            }
+
+            var exists = state.admins.some(function(a) { return a.username.toLowerCase() === username.toLowerCase(); });
+            if (exists) {
+                showToast('Ya existe un usuario administrador con ese nombre.', 'error');
+                return;
+            }
+
+            var newAdmin = {
+                id: 'ADM-' + Date.now(),
+                fullName: fullName,
+                username: username,
+                password: password,
+                role: 'Administrador',
+                createdAt: new Date().toISOString().slice(0, 10)
+            };
+
+            state.admins.push(newAdmin);
+            saveAdmins();
+            renderAdminUsersTable();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('usuarios_admin', 'POST', {
+                    id: newAdmin.id,
+                    full_name: newAdmin.fullName,
+                    username: newAdmin.username,
+                    password: newAdmin.password,
+                    role: newAdmin.role,
+                    created_at: newAdmin.createdAt
+                }).catch(function(err) {
+                    console.warn('Error al guardar admin en Supabase:', err);
+                });
+            }
+
+            document.getElementById('form-add-admin').reset();
+            showToast('Usuario administrador "' + username + '" agregado correctamente.', 'success');
+        }
+
+        function confirmDeleteAdminUser(adminId) {
+            if (state.admins.length <= 1) {
+                showToast('Debe existir al menos un usuario administrador activo.', 'error');
+                return;
+            }
+
+            var target = null;
+            for (var i = 0; i < state.admins.length; i++) {
+                if (state.admins[i].id === adminId) {
+                    target = state.admins[i];
+                    break;
+                }
+            }
+            if (!target) return;
+
+            openConfirmModal(
+                'Eliminar usuario administrador',
+                '¿Deseas eliminar el acceso administrativo de "' + target.username + '"?',
+                function() {
+                    state.admins = state.admins.filter(function(a) { return a.id !== adminId; });
+                    saveAdmins();
+                    renderAdminUsersTable();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(adminId), 'DELETE').catch(function(err) {
+                            console.warn('Error al eliminar admin en Supabase:', err);
+                        });
+                    }
+
+                    showToast('Usuario administrador eliminado.', 'info');
+                }
+            );
+        }
+
+        function renderAdminUsersTable() {
+            var tbody = document.getElementById('admin-users-tbody');
+            if (!tbody) return;
+
+            var htmlRows = state.admins.map(function(adm) {
+                var canDelete = state.admins.length > 1;
+                var actionHtml = canDelete
+                    ? '<button type="button" onclick="confirmDeleteAdminUser('' + escapeHTML(adm.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">Eliminar</button>'
+                    : '<span class="text-xs text-slate-400">Cuenta principal</span>';
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(adm.fullName) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-indigo-700 font-semibold">' + escapeHTML(adm.username) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-500">' + escapeHTML(adm.createdAt || '--') + '</td>' +
+                    '<td class="py-3 px-4 text-right">' + actionHtml + '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+
+        function renderWhatsAppWebhookUI() {
+            var urlInput = document.getElementById('wa-webhook-url-input');
+            var tokenInput = document.getElementById('wa-webhook-token-input');
+            var badge = document.getElementById('wa-webhook-status-badge');
+            var feedback = document.getElementById('wa-webhook-feedback');
+
+            if (urlInput) urlInput.value = state.whatsappWebhookUrl || '';
+            if (tokenInput) tokenInput.value = state.whatsappWebhookToken || '';
+
+            if (state.whatsappWebhookUrl && state.whatsappWebhookUrl.trim()) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    badge.textContent = '● Envío Automático Activo';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Envío automático configurado hacia: ' + state.whatsappWebhookUrl.trim();
+                }
+            } else {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+                    badge.textContent = '○ Respaldo wa.me (manual)';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sin webhook configurado: al dar de alta se abrirá WhatsApp con el mensaje listo para enviar.';
+                }
+            }
+        }
+
+        function saveWhatsAppWebhookConfig() {
+            var urlInput = document.getElementById('wa-webhook-url-input');
+            var tokenInput = document.getElementById('wa-webhook-token-input');
+            var url = urlInput ? urlInput.value.trim() : '';
+            var token = tokenInput ? tokenInput.value.trim() : '';
+
+            if (url && url.indexOf('https://') !== 0 && url.indexOf('http://') !== 0) {
+                showToast('La URL del webhook debe comenzar con https:// o http://', 'error');
+                return;
+            }
+
+            state.whatsappWebhookUrl = url;
+            state.whatsappWebhookToken = token;
+            localStorage.setItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_URL, url);
+            localStorage.setItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_TOKEN, token);
+
+            renderWhatsAppWebhookUI();
+            showToast(url ? 'Configuración de envío automático de WhatsApp guardada.' : 'Webhook de WhatsApp desactivado.', 'success');
+        }
+
+        function clearWhatsAppWebhookConfig() {
+            state.whatsappWebhookUrl = '';
+            state.whatsappWebhookToken = '';
+            localStorage.removeItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_URL);
+            localStorage.removeItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_TOKEN);
+            renderWhatsAppWebhookUI();
+            showToast('Se usará el enlace wa.me como método de envío.', 'info');
+        }
+
+        function testWhatsAppWebhook() {
+            if (!state.whatsappWebhookUrl || !state.whatsappWebhookUrl.trim()) {
+                showToast('Primero guarda una URL de Webhook para probar el envío automático.', 'error');
+                return;
+            }
+            var sampleEmp = state.employees[0] || {
+                id: 'EMP-TEST',
+                name: 'Colaborador Prueba',
+                curp: 'TEST900101HDFRNN01',
+                nss: '12345678901',
+                phone: '3310000000',
+                accessCode: '123456'
+            };
+            sendWhatsAppAccessCode(sampleEmp, { openFallback: false });
+        }
+
+        function renderSupabaseConfigUI() {
+            var urlInput = document.getElementById('supabase-url-input');
+            var keyInput = document.getElementById('supabase-key-input');
+            var badge = document.getElementById('cloud-sync-status-badge');
+            var feedback = document.getElementById('cloud-sync-feedback');
+            var miniIndicator = document.getElementById('cloud-mini-indicator');
+            renderWhatsAppWebhookUI();
+
+            if (urlInput) urlInput.value = state.supabaseUrl || '';
+            if (keyInput) keyInput.value = state.supabaseKey || '';
+
+            if (!isSupabaseConfigured()) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700';
+                    badge.textContent = '● Modo Local';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sin conexión configurada: los datos se guardan localmente en este navegador.';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Modo local';
+            } else if (state.syncing) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+                    badge.textContent = '↻ Sincronizando...';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Sincronizando...';
+            } else {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    badge.textContent = '● Conectado a Supabase';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sincronización activa con Supabase en la nube.';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Nube conectada';
+            }
+        }
+
+        function saveSupabaseConfig() {
+            var urlInput = document.getElementById('supabase-url-input');
+            var keyInput = document.getElementById('supabase-key-input');
+            var url = urlInput ? urlInput.value.trim().replace(/\/$/, '') : '';
+            var key = keyInput ? keyInput.value.trim() : '';
+
+            if (!url || !key) {
+                showToast('Ingresa tanto la Project URL como la Anon Public Key de Supabase.', 'error');
+                return;
+            }
+
+            if (url.indexOf('https://') !== 0) {
+                showToast('La Project URL debe comenzar con https://', 'error');
+                return;
+            }
+
+            state.supabaseUrl = url;
+            state.supabaseKey = key;
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, url);
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, key);
+
+            renderSupabaseConfigUI();
+            syncWithSupabase(true);
+        }
+
+        function clearSupabaseConfig() {
+            state.supabaseUrl = '';
+            state.supabaseKey = '';
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL);
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
+            renderSupabaseConfigUI();
+            showToast('Modo local activado.', 'info');
+        }
+
+        function supabaseRequest(path, method, bodyObj, extraHeaders) {
+            var endpoint = state.supabaseUrl + '/rest/v1/' + path;
+            var headers = {
+                'apikey': state.supabaseKey,
+                'Authorization': 'Bearer ' + state.supabaseKey,
+                'Content-Type': 'application/json'
+            };
+
+            if (extraHeaders) {
+                Object.keys(extraHeaders).forEach(function(k) {
+                    headers[k] = extraHeaders[k];
+                });
+            }
+
+            var opts = {
+                method: method || 'GET',
+                headers: headers
+            };
+
+            if (bodyObj !== undefined && bodyObj !== null) {
+                opts.body = JSON.stringify(bodyObj);
+            }
+
+            return fetch(endpoint, opts).then(function(res) {
+                if (!res.ok) {
+                    return res.text().then(function(txt) {
+                        throw new Error('HTTP ' + res.status + ': ' + txt);
+                    });
+                }
+                if (res.status === 204) return null;
+                return res.text().then(function(txt) {
+                    return txt ? JSON.parse(txt) : null;
+                });
+            });
+        }
+
+        function syncWithSupabase(showMessages) {
+            if (!isSupabaseConfigured()) {
+                if (showMessages) showToast('Configura primero tu URL y Anon Key de Supabase.', 'error');
+                return;
+            }
+
+            state.syncing = true;
+            renderSupabaseConfigUI();
+
+            var feedback = document.getElementById('cloud-sync-feedback');
+
+            Promise.all([
+                supabaseRequest('colaboradores?select=*', 'GET'),
+                supabaseRequest('usuarios_admin?select=*', 'GET'),
+                supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
+            ]).then(function(results) {
+                var remoteEmployees = Array.isArray(results[0]) ? results[0] : [];
+                var remoteAdmins = Array.isArray(results[1]) ? results[1] : [];
+                var remoteLogs = Array.isArray(results[2]) ? results[2] : [];
+
+                var empMap = {};
+                remoteEmployees.forEach(function(r) {
+                    empMap[r.id] = {
+                        id: r.id,
+                        name: r.name,
+                        curp: r.curp,
+                        phone: r.phone || '',
+                        nss: r.nss,
+                        active: r.active !== false,
+                        createdAt: r.created_at || ''
+                    };
+                });
+                state.employees.forEach(function(localEmp) {
+                    if (!empMap[localEmp.id]) {
+                        empMap[localEmp.id] = localEmp;
+                    }
+                });
+                state.employees = Object.keys(empMap).map(function(k) { return empMap[k]; });
+                saveEmployees();
+
+                var admMap = {};
+                remoteAdmins.forEach(function(r) {
+                    admMap[r.username.toLowerCase()] = {
+                        id: r.id,
+                        fullName: r.full_name,
+                        username: r.username,
+                        password: r.password,
+                        role: r.role || 'Administrador',
+                        createdAt: r.created_at || ''
+                    };
+                });
+                state.admins.forEach(function(localAdm) {
+                    var key = localAdm.username.toLowerCase();
+                    if (!admMap[key]) {
+                        admMap[key] = localAdm;
+                    }
+                });
+                state.admins = Object.keys(admMap).map(function(k) { return admMap[k]; });
+                saveAdmins();
+
+                var logMap = {};
+                remoteLogs.forEach(function(r) {
+                    logMap[r.id] = {
+                        id: r.id,
+                        date: r.date,
+                        time: r.time,
+                        type: r.type,
+                        employeeId: r.employee_id || '',
+                        employeeName: r.employee_name,
+                        curp: r.curp,
+                        nss: r.nss,
+                        phone: r.phone || '',
+                        lat: r.lat,
+                        lng: r.lng,
+                        accuracy: r.accuracy || 0,
+                        mapsUrl: r.maps_url || ''
+                    };
+                });
+                state.logs.forEach(function(localLog) {
+                    if (!logMap[localLog.id]) {
+                        logMap[localLog.id] = localLog;
+                    }
+                });
+                state.logs = Object.keys(logMap).map(function(k) { return logMap[k]; }).sort(function(a, b) {
+                    var dtA = (a.date || '') + ' ' + (a.time || '');
+                    var dtB = (b.date || '') + ' ' + (b.time || '');
+                    return dtB.localeCompare(dtA);
+                });
+                saveLogs();
+
+                var empPayload = state.employees.map(function(c) {
+                    return {
+                        id: c.id,
+                        name: c.name,
+                        curp: c.curp,
+                        phone: c.phone || '',
+                        nss: c.nss,
+                        active: c.active !== false,
+                        created_at: c.createdAt || ''
+                    };
+                });
+
+                var admPayload = state.admins.map(function(a) {
+                    return {
+                        id: a.id,
+                        full_name: a.fullName,
+                        username: a.username,
+                        password: a.password,
+                        role: a.role || 'Administrador',
+                        created_at: a.createdAt || ''
+                    };
+                });
+
+                var logPayload = state.logs.map(function(l) {
+                    return {
+                        id: l.id,
+                        date: l.date,
+                        time: l.time,
+                        type: l.type,
+                        employee_id: l.employeeId || '',
+                        employee_name: l.employeeName,
+                        curp: l.curp,
+                        nss: l.nss,
+                        phone: l.phone || '',
+                        lat: l.lat,
+                        lng: l.lng,
+                        accuracy: l.accuracy || 0,
+                        maps_url: l.mapsUrl || ''
+                    };
+                });
+
+                var upsertHeader = { 'Prefer': 'resolution=merge-duplicates' };
+
+                return Promise.all([
+                    empPayload.length ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
+                    admPayload.length ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', admPayload, upsertHeader) : Promise.resolve(),
+                    logPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', logPayload, upsertHeader) : Promise.resolve()
+                ]);
+            }).then(function() {
+                populateEmployeeDropdowns();
+                renderRecentLogs();
+                if (state.currentAdmin) {
+                    renderAdminEmployeesTable();
+                    renderReportsTable();
+                    renderAdminUsersTable();
+                }
+
+                state.syncing = false;
+                renderSupabaseConfigUI();
+
+                if (feedback) {
+                    feedback.textContent = 'Sincronización completada con éxito a las ' + new Date().toLocaleTimeString('es-MX') + '.';
+                }
+                if (showMessages) {
+                    showToast('Datos sincronizados con Supabase correctamente.', 'success');
+                }
+            }).catch(function(err) {
+                state.syncing = false;
+                var badge = document.getElementById('cloud-sync-status-badge');
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-rose-100 text-rose-800';
+                    badge.textContent = '⚠ Error de Conexión';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Error al conectar con Supabase: ' + err.message;
+                }
+                if (showMessages) {
+                    showToast('No se pudo conectar con Supabase: ' + err.message, 'error');
+                }
+            });
+        }
+
+        function openConfirmModal(title, message, onAccept) {
+            state.pendingConfirmCallback = onAccept;
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+
+            var acceptBtn = document.getElementById('confirm-modal-accept');
+            acceptBtn.onclick = function() {
+                var cb = state.pendingConfirmCallback;
+                closeConfirmModal();
+                if (typeof cb === 'function') cb();
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            state.pendingConfirmCallback = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function showToast(message, type) {
+            var toastType = type || 'info';
+            var container = document.getElementById('toast-container');
+            if (!container) return;
+
+            var styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+
+            var toast = document.createElement('div');
+            toast.className = 'pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg animate-fade-in ' + (styles[toastType] || styles.info);
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(function() {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-4px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(function() { toast.remove(); }, 220);
+            }, 3400);
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+
+    <div id="db-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
+            <button type="button" onclick="closeDbLoginModal()" aria-label="Cerrar ventana"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8 4s8-1.79 8-4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                </svg>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">Acceso a Base de Datos (Ver DB)</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Inicia sesión con las credenciales de base de datos para ver, editar o eliminar registros de asistencia en SQL.
+            </p>
+
+            <form id="form-db-login" onsubmit="handleDbLogin(event)" class="mt-5 space-y-4">
+                <div>
+                    <label for="db-login-username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Usuario DB
+                    </label>
+                    <input type="text" id="db-login-username" required autocomplete="username"
+                        placeholder="Ingresa el usuario DB"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label for="db-login-password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Contraseña DB
+                    </label>
+                    <input type="password" id="db-login-password" required autocomplete="current-password"
+                        placeholder="Ingresa la contraseña DB"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <p id="db-login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                    Usuario o contraseña de base de datos incorrectos.
+                </p>
+
+                <div class="pt-1 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeDbLoginModal()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                        Entrar a Ver DB
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="db-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-7xl w-full p-5 sm:p-7 my-auto max-h-[92vh] flex flex-col animate-fade-in">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 shrink-0">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                        ● Sesión SQL Activa (root)
+                    </span>
+                    <h3 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1.5">
+                        Editor Completo de Registros de Asistencia (SQL)
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        Modifica cualquier campo de los registros, guarda cambios en Supabase/Local o elimina filas directamente en SQL.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="syncWithSupabase(true)"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors">
+                        Recargar / Sincronizar
+                    </button>
+                    <button type="button" onclick="closeDbEditorModal()"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
+                        Cerrar DB
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Consola SQL Directa (SELECT / INSERT / UPDATE / DELETE en registros_asistencia)
+                    </span>
+                    <span id="db-records-count" class="text-xs font-semibold text-slate-600">0 registros</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="sql-quick-command"
+                        placeholder="Ej. DELETE FROM registros_asistencia WHERE id = 'REG-...'; o UPDATE registros_asistencia SET type = 'SALIDA' WHERE id = 'REG-...';"
+                        class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                    <button type="button" onclick="executeQuickSqlCommand()"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap transition-colors">
+                        Ejecutar SQL
+                    </button>
+                </div>
+                <p id="sql-command-feedback" class="text-xs text-slate-500 font-mono">
+                    Listo para editar en tabla o ejecutar sentencia SQL sobre registros_asistencia.
+                </p>
+            </div>
+
+            <div class="mt-4 overflow-auto border border-slate-200 rounded-xl flex-1">
+                <table class="w-full text-left border-collapse min-w-[1050px]">
+                    <thead class="sticky top-0 z-10">
+                        <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">
+                            <th class="py-3 px-3">ID</th>
+                            <th class="py-3 px-3">Fecha</th>
+                            <th class="py-3 px-3">Hora</th>
+                            <th class="py-3 px-3">Tipo</th>
+                            <th class="py-3 px-3">Colaborador</th>
+                            <th class="py-3 px-3">CURP</th>
+                            <th class="py-3 px-3">NSS</th>
+                            <th class="py-3 px-3">Latitud</th>
+                            <th class="py-3 px-3">Longitud</th>
+                            <th class="py-3 px-3 text-right">Acciones SQL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="db-editor-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var DB_ROOT_USER = 'root';
+        var DB_ROOT_PASS = 'Smalfdlmi1991';
+        var dbAuthenticated = false;
+
+        function openDbLoginModal() {
+            if (dbAuthenticated) {
+                openDbEditorModal();
+                return;
+            }
+            var modal = document.getElementById('db-login-modal');
+            var form = document.getElementById('form-db-login');
+            var err = document.getElementById('db-login-error-msg');
+            if (form) form.reset();
+            if (err) err.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                setTimeout(function() {
+                    var u = document.getElementById('db-login-username');
+                    if (u) u.focus();
+                }, 50);
+            }
+        }
+
+        function closeDbLoginModal() {
+            var modal = document.getElementById('db-login-modal');
+            var err = document.getElementById('db-login-error-msg');
+            if (err) err.classList.add('hidden');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleDbLogin(e) {
+            e.preventDefault();
+            var user = (document.getElementById('db-login-username').value || '').trim();
+            var pass = document.getElementById('db-login-password').value || '';
+            var err = document.getElementById('db-login-error-msg');
+
+            if (user === DB_ROOT_USER && pass === DB_ROOT_PASS) {
+                dbAuthenticated = true;
+                closeDbLoginModal();
+                openDbEditorModal();
+                showToast('Acceso concedido a la base de datos (root).', 'success');
+            } else {
+                if (err) err.classList.remove('hidden');
+                showToast('Credenciales de base de datos incorrectas.', 'error');
+            }
+        }
+
+        function openDbEditorModal() {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var modal = document.getElementById('db-editor-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                renderDbEditorTable();
+            }
+        }
+
+        function closeDbEditorModal() {
+            var modal = document.getElementById('db-editor-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function renderDbEditorTable() {
+            var tbody = document.getElementById('db-editor-tbody');
+            var countEl = document.getElementById('db-records-count');
+            if (countEl) {
+                countEl.textContent = state.logs.length + ' ' + (state.logs.length === 1 ? 'registro' : 'registros');
+            }
+            if (!tbody) return;
+
+            if (!state.logs || state.logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400">No hay registros de asistencia en la base de datos.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = state.logs.map(function(log, idx) {
+                var rowId = 'db-row-' + idx;
+                return '<tr id="' + rowId + '" class="hover:bg-slate-50">' +
+                    '<td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + escapeHTML(log.id) + '</td>' +
+                    '<td class="py-2.5 px-3"><input type="date" data-field="date" value="' + escapeHTML(log.date || '') + '" class="w-32 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="time" value="' + escapeHTML(log.time || '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3">' +
+                        '<select data-field="type" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-bold">' +
+                            '<option value="ENTRADA"' + (log.type === 'ENTRADA' ? ' selected' : '') + '>ENTRADA</option>' +
+                            '<option value="SALIDA"' + (log.type === 'SALIDA' ? ' selected' : '') + '>SALIDA</option>' +
+                        '</select>' +
+                    '</td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="employeeName" value="' + escapeHTML(log.employeeName || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-semibold"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="curp" value="' + escapeHTML(log.curp || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono uppercase"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="nss" value="' + escapeHTML(log.nss || '') + '" class="w-28 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lat" value="' + escapeHTML(log.lat !== undefined && log.lat !== null ? log.lat : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lng" value="' + escapeHTML(log.lng !== undefined && log.lng !== null ? log.lng : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">' +
+                        '<button type="button" onclick="saveDbRowEdit('' + escapeHTML(log.id) + '', '' + rowId + '')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
+                        '<button type="button" onclick="deleteDbRowRecord('' + escapeHTML(log.id) + '')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function saveDbRowEdit(recordId, rowElementId) {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var rowEl = document.getElementById(rowElementId);
+            if (!rowEl) return;
+
+            var getVal = function(field) {
+                var el = rowEl.querySelector('[data-field="' + field + '"]');
+                return el ? el.value : '';
+            };
+
+            var idx = state.logs.findIndex(function(r) { return r.id === recordId; });
+            if (idx === -1) return;
+
+            var latVal = parseFloat(getVal('lat'));
+            var lngVal = parseFloat(getVal('lng'));
+            var updated = Object.assign({}, state.logs[idx], {
+                date: getVal('date').trim(),
+                time: getVal('time').trim(),
+                type: getVal('type').trim() || 'ENTRADA',
+                employeeName: getVal('employeeName').trim(),
+                curp: getVal('curp').trim().toUpperCase(),
+                nss: getVal('nss').trim(),
+                lat: isNaN(latVal) ? state.logs[idx].lat : latVal,
+                lng: isNaN(lngVal) ? state.logs[idx].lng : lngVal
+            });
+            if (updated.lat !== null && updated.lat !== undefined && updated.lng !== null && updated.lng !== undefined) {
+                updated.mapsUrl = 'https://www.google.com/maps?q=' + updated.lat + ',' + updated.lng;
+            }
+
+            state.logs[idx] = updated;
+            saveLogs();
+            renderRecentLogs();
+            renderReportsTable();
+            renderDbEditorTable();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'PATCH', {
+                    date: updated.date,
+                    time: updated.time,
+                    type: updated.type,
+                    employee_name: updated.employeeName,
+                    curp: updated.curp,
+                    nss: updated.nss,
+                    lat: updated.lat,
+                    lng: updated.lng,
+                    maps_url: updated.mapsUrl || ''
+                }).then(function() {
+                    setSqlFeedback('Registro ' + recordId + ' actualizado en Supabase SQL.', 'success');
+                }).catch(function(err) {
+                    setSqlFeedback('Guardado local; error en Supabase SQL: ' + err.message, 'error');
+                });
+            } else {
+                setSqlFeedback('Registro ' + recordId + ' actualizado en almacenamiento local.', 'success');
+            }
+            showToast('Registro actualizado (' + recordId + ').', 'success');
+        }
+
+        function deleteDbRowRecord(recordId) {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+
+            openConfirmModal(
+                'Eliminar registro de SQL',
+                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de registros_asistencia?',
+                function() {
+                    state.logs = state.logs.filter(function(r) { return r.id !== recordId; });
+                    saveLogs();
+                    renderRecentLogs();
+                    renderReportsTable();
+                    renderDbEditorTable();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
+                            setSqlFeedback('DELETE ejecutado en Supabase para id = ' + recordId + '.', 'success');
+                        }).catch(function(err) {
+                            setSqlFeedback('Eliminado local; error en Supabase DELETE: ' + err.message, 'error');
+                        });
+                    } else {
+                        setSqlFeedback('DELETE ejecutado en datos locales para id = ' + recordId + '.', 'success');
+                    }
+                    showToast('Registro eliminado (' + recordId + ').', 'info');
+                }
+            );
+        }
+
+        function executeQuickSqlCommand() {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var input = document.getElementById('sql-quick-command');
+            var rawSql = input ? input.value.trim() : '';
+            if (!rawSql) {
+                setSqlFeedback('Escribe una sentencia SQL (por ejemplo DELETE o UPDATE en registros_asistencia).', 'error');
+                return;
+            }
+
+            var upper = rawSql.toUpperCase();
+            var idMatch = rawSql.match(/id\s*=\s*'([^']+)'/i);
+
+            if (upper.indexOf('DELETE') === 0) {
+                if (idMatch && idMatch[1]) {
+                    deleteDbRowRecord(idMatch[1]);
+                } else {
+                    openConfirmModal(
+                        'Ejecutar DELETE masivo',
+                        '¿Deseas eliminar todos los registros de asistencia de registros_asistencia?',
+                        function() {
+                            state.logs = [];
+                            saveLogs();
+                            renderRecentLogs();
+                            renderReportsTable();
+                            renderDbEditorTable();
+                            if (isSupabaseConfigured()) {
+                                supabaseRequest('registros_asistencia?id=not.is.null', 'DELETE').catch(function(err) {
+                                    setSqlFeedback('Error en Supabase DELETE: ' + err.message, 'error');
+                                });
+                            }
+                            setSqlFeedback('Todos los registros eliminados de registros_asistencia.', 'success');
+                            showToast('Registros eliminados vía SQL.', 'info');
+                        }
+                    );
+                }
+            } else if (upper.indexOf('UPDATE') === 0 && idMatch && idMatch[1]) {
+                var targetId = idMatch[1];
+                var idx = state.logs.findIndex(function(r) { return r.id === targetId; });
+                if (idx === -1) {
+                    setSqlFeedback('No se encontró ningún registro con id = ' + targetId + '.', 'error');
+                    return;
+                }
+                var typeMatch = rawSql.match(/type\s*=\s*'(ENTRADA|SALIDA)'/i);
+                var nameMatch = rawSql.match(/employee_name\s*=\s*'([^']+)'/i);
+                var patchPayload = {};
+                if (typeMatch) {
+                    state.logs[idx].type = typeMatch[1].toUpperCase();
+                    patchPayload.type = state.logs[idx].type;
+                }
+                if (nameMatch) {
+                    state.logs[idx].employeeName = nameMatch[1];
+                    patchPayload.employee_name = state.logs[idx].employeeName;
+                }
+                saveLogs();
+                renderRecentLogs();
+                renderReportsTable();
+                renderDbEditorTable();
+                if (isSupabaseConfigured() && Object.keys(patchPayload).length > 0) {
+                    supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(targetId), 'PATCH', patchPayload).catch(function(err) {
+                        setSqlFeedback('Error en Supabase UPDATE: ' + err.message, 'error');
+                    });
+                }
+                setSqlFeedback('UPDATE aplicado a id = ' + targetId + '.', 'success');
+                showToast('Registro actualizado vía SQL.', 'success');
+            } else {
+                setSqlFeedback('Comando interpretado: usa la tabla para editar campos o DELETE FROM registros_asistencia WHERE id = ''...'';', 'info');
+            }
+        }
+
+        function setSqlFeedback(msg, type) {
+            var el = document.getElementById('sql-command-feedback');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = 'text-xs font-mono ' + (
+                type === 'error' ? 'text-rose-600 font-semibold' :
+                type === 'success' ? 'text-emerald-700 font-semibold' :
+                'text-slate-600'
+            );
+        }
+    </script>
+
+</body>
+</html>
