@@ -1854,14 +1854,14 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                     '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.nss) + '</td>' +
                     '<td class="py-3 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">' +
                         '<span>' + escapeHTML(emp.accessCode || '------') + '</span> ' +
-                        '<button type="button" onclick="sendWhatsAppById('' + escapeHTML(emp.id) + '')" class="ml-1 text-[11px] font-sans font-semibold text-emerald-700 hover:underline">WhatsApp</button>' +
+                        '<button type="button" onclick="sendWhatsAppById(\'' + escapeHTML(emp.id) + '\')" class="ml-1 text-[11px] font-sans font-semibold text-emerald-700 hover:underline">WhatsApp</button>' +
                     '</td>' +
                     '<td class="py-3 px-4">' + statusBadge + '</td>' +
                     '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">' +
-                        '<button type="button" onclick="toggleEmployeeStatus('' + escapeHTML(emp.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">' +
+                        '<button type="button" onclick="toggleEmployeeStatus(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">' +
                             (emp.active ? 'Desactivar' : 'Activar') +
                         '</button>' +
-                        '<button type="button" onclick="confirmDeleteEmployee('' + escapeHTML(emp.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">' +
+                        '<button type="button" onclick="confirmDeleteEmployee(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">' +
                             'Eliminar' +
                         '</button>' +
                     '</td>' +
@@ -1984,8 +1984,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
             });
 
             var lines = [headers.map(escapeCSV).join(',')].concat(dataLines);
-            var csvContent = '﻿' + lines.join('
-');
+            var csvContent = '\ufeff' + lines.join('\n');
             var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             var url = URL.createObjectURL(blob);
 
@@ -2100,7 +2099,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
             var htmlRows = state.admins.map(function(adm) {
                 var canDelete = state.admins.length > 1;
                 var actionHtml = canDelete
-                    ? '<button type="button" onclick="confirmDeleteAdminUser('' + escapeHTML(adm.id) + '')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">Eliminar</button>'
+                    ? '<button type="button" onclick="confirmDeleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">Eliminar</button>'
                     : '<span class="text-xs text-slate-400">Cuenta principal</span>';
 
                 return '<tr class="hover:bg-slate-50/80 transition-colors">' +
@@ -2747,8 +2746,8 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                     '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lat" value="' + escapeHTML(log.lat !== undefined && log.lat !== null ? log.lat : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
                     '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lng" value="' + escapeHTML(log.lng !== undefined && log.lng !== null ? log.lng : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
                     '<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">' +
-                        '<button type="button" onclick="saveDbRowEdit('' + escapeHTML(log.id) + '', '' + rowId + '')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
-                        '<button type="button" onclick="deleteDbRowRecord('' + escapeHTML(log.id) + '')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
+                        '<button type="button" onclick="saveDbRowEdit(\'' + escapeHTML(log.id) + '\', \'' + rowId + '\')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
+                        '<button type="button" onclick="deleteDbRowRecord(\'' + escapeHTML(log.id) + '\')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
                     '</td>' +
                 '</tr>';
             }).join('');
@@ -2912,7 +2911,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                 setSqlFeedback('UPDATE aplicado a id = ' + targetId + '.', 'success');
                 showToast('Registro actualizado vía SQL.', 'success');
             } else {
-                setSqlFeedback('Comando interpretado: usa la tabla para editar campos o DELETE FROM registros_asistencia WHERE id = ''...'';', 'info');
+                setSqlFeedback('Comando interpretado: usa la tabla para editar campos o DELETE FROM registros_asistencia WHERE id = \'...\';', 'info');
             }
         }
 
