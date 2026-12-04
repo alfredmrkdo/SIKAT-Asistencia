@@ -656,9 +656,13 @@
   curp text unique not null,
   phone text,
   nss text not null,
+  access_code text,
   active boolean default true,
   created_at text
 );
+
+alter table public.colaboradores
+add column if not exists access_code text;
 
 create table if not exists public.usuarios_admin (
   id text primary key,
@@ -696,7 +700,9 @@ drop policy if exists "acceso_publico_admins" on public.usuarios_admin;
 create policy "acceso_publico_admins" on public.usuarios_admin for all using (true) with check (true);
 
 drop policy if exists "acceso_publico_registros" on public.registros_asistencia;
-create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);</pre>
+create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);
+
+notify pgrst, 'reload schema';</pre>
                         </details>
                     </div>
 
@@ -1275,6 +1281,13 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
             }
             employee.accessCode = generateRandomAccessCode();
             saveEmployees();
+            if (isSupabaseConfigured() && employee.id) {
+                supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(employee.id), 'PATCH', {
+                    access_code: employee.accessCode
+                }).catch(function(err) {
+                    console.warn('Error al guardar access_code en Supabase:', err);
+                });
+            }
             return employee.accessCode;
         }
 
@@ -1921,6 +1934,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                     curp: newEmp.curp,
                     phone: newEmp.phone,
                     nss: newEmp.nss,
+                    access_code: newEmp.accessCode,
                     active: newEmp.active,
                     created_at: newEmp.createdAt
                 }).catch(function(err) {
@@ -2485,27 +2499,38 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
 
             Promise.all([
                 supabaseRequest('colaboradores?select=*', 'GET'),
-                supabaseRequest('usuarios_admin?select=*', 'GET'),
+                state.currentAdmin ? supabaseRequest('usuarios_admin?select=*', 'GET') : Promise.resolve([]),
                 supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
             ]).then(function(results) {
                 var remoteEmployees = Array.isArray(results[0]) ? results[0] : [];
                 var remoteAdmins = Array.isArray(results[1]) ? results[1] : [];
                 var remoteLogs = Array.isArray(results[2]) ? results[2] : [];
 
+                var localEmpById = {};
+                state.employees.forEach(function(le) { localEmpById[le.id] = le; });
+
                 var empMap = {};
                 remoteEmployees.forEach(function(r) {
+                    var localMatch = localEmpById[r.id];
+                    var resolvedCode = (r.access_code && String(r.access_code).trim())
+                        ? String(r.access_code).trim()
+                        : (localMatch && localMatch.accessCode ? String(localMatch.accessCode).trim() : generateRandomAccessCode());
                     empMap[r.id] = {
                         id: r.id,
                         name: r.name,
                         curp: r.curp,
                         phone: r.phone || '',
                         nss: r.nss,
+                        accessCode: resolvedCode,
                         active: r.active !== false,
                         createdAt: r.created_at || ''
                     };
                 });
                 state.employees.forEach(function(localEmp) {
                     if (!empMap[localEmp.id]) {
+                        if (!localEmp.accessCode) {
+                            localEmp.accessCode = generateRandomAccessCode();
+                        }
                         empMap[localEmp.id] = localEmp;
                     }
                 });
@@ -2563,12 +2588,16 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                 saveLogs();
 
                 var empPayload = state.employees.map(function(c) {
+                    if (!c.accessCode) {
+                        c.accessCode = generateRandomAccessCode();
+                    }
                     return {
                         id: c.id,
                         name: c.name,
                         curp: c.curp,
                         phone: c.phone || '',
                         nss: c.nss,
+                        access_code: c.accessCode,
                         active: c.active !== false,
                         created_at: c.createdAt || ''
                     };
@@ -2606,8 +2635,8 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                 var upsertHeader = { 'Prefer': 'resolution=merge-duplicates' };
 
                 return Promise.all([
-                    empPayload.length ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
-                    admPayload.length ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', admPayload, upsertHeader) : Promise.resolve(),
+                    (state.currentAdmin && empPayload.length) ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
+                    (state.currentAdmin && admPayload.length) ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', admPayload, upsertHeader) : Promise.resolve(),
                     logPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', logPayload, upsertHeader) : Promise.resolve()
                 ]);
             }).then(function() {
