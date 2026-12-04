@@ -220,18 +220,57 @@
                         </button>
                     </div>
 
-                    <div class="pt-3 border-t border-indigo-200/70">
+                    <div class="pt-3 border-t border-indigo-200/70 space-y-3">
                         <label for="employee-code-input" class="block text-xs font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
                             Código personal de confirmación (enviado por WhatsApp) *
                         </label>
                         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                            <input type="password" id="employee-code-input" maxlength="10" autocomplete="off"
+                            <input type="password" id="employee-code-input" maxlength="4" autocomplete="off"
                                 oninput="updateActionButtonsState()"
-                                placeholder="Ingresa tu código de 6 dígitos"
-                                class="w-full sm:w-64 px-4 py-2.5 bg-white border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                placeholder="Ingresa tu código de 4 dígitos"
+                                class="w-full sm:w-56 px-4 py-2.5 bg-white border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <button id="btn-forgot-code" type="button" onclick="toggleForgotCodeBox()"
+                                class="inline-flex items-center justify-center px-3.5 py-2.5 rounded-xl bg-white hover:bg-indigo-100/80 text-indigo-700 border border-indigo-300 text-xs font-bold transition-all active:scale-95 shrink-0">
+                                Olvidaste tu código
+                            </button>
                             <span id="employee-code-status" class="text-xs font-semibold text-amber-800">
                                 Ingresa tu código para validar tu identidad antes de registrar.
                             </span>
+                        </div>
+
+                        <div id="forgot-code-box" class="hidden bg-white border border-indigo-200 rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                                    Confirmación de número telefónico
+                                </h4>
+                                <button type="button" onclick="closeForgotCodeBox()"
+                                    class="text-xs font-semibold text-slate-500 hover:text-slate-800">
+                                    Cerrar
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-600">
+                                Verifica los primeros 6 dígitos de tu teléfono registrado y escribe los últimos 4 dígitos para habilitar el reenvío de tu código.
+                            </p>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-300 rounded-xl px-3.5 py-2">
+                                    <span class="text-[11px] font-bold uppercase text-slate-500">Primeros 6:</span>
+                                    <span id="forgot-phone-prefix" class="text-sm font-mono font-bold tracking-wider text-slate-800">------</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <label for="forgot-phone-last4" class="text-xs font-semibold text-slate-700">Últimos 4:</label>
+                                    <input type="text" id="forgot-phone-last4" maxlength="4" inputmode="numeric" pattern="[0-9]*"
+                                        oninput="handleForgotPhoneLast4Input()"
+                                        placeholder="0000"
+                                        class="w-24 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <button id="btn-resend-code" type="button" disabled onclick="resendEmployeeAccessCode()"
+                                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold transition-all active:scale-95">
+                                    Reenviar código
+                                </button>
+                            </div>
+                            <p id="forgot-phone-feedback" class="text-xs font-semibold text-slate-500">
+                                Escribe los últimos 4 dígitos de tu teléfono registrado.
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -850,7 +889,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                 curp: 'MEPC900315HJZRRN04',
                 phone: '3314589021',
                 nss: '48901529384',
-                accessCode: '482910',
+                accessCode: '4829',
                 active: true,
                 createdAt: '2026-01-10'
             },
@@ -860,7 +899,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
                 curp: 'RATA940822MJCMLN08',
                 phone: '3329841102',
                 nss: '19948273645',
-                accessCode: '739154',
+                accessCode: '7391',
                 active: true,
                 createdAt: '2026-01-10'
             }
@@ -1225,8 +1264,145 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
         }
 
         function generateRandomAccessCode() {
-            var num = Math.floor(100000 + Math.random() * 900000);
+            var num = Math.floor(1000 + Math.random() * 9000);
             return String(num);
+        }
+
+        function ensureEmployeeAccessCode(employee) {
+            if (!employee) return '';
+            if (employee.accessCode && String(employee.accessCode).trim()) {
+                return String(employee.accessCode).trim();
+            }
+            employee.accessCode = generateRandomAccessCode();
+            saveEmployees();
+            return employee.accessCode;
+        }
+
+        function getPhoneDigits(phone) {
+            return String(phone || '').replace(/[^0-9]/g, '');
+        }
+
+        function toggleForgotCodeBox() {
+            if (!state.selectedEmployee) {
+                showToast('Primero selecciona un colaborador activo.', 'error');
+                return;
+            }
+            var box = document.getElementById('forgot-code-box');
+            if (!box) return;
+            var willOpen = box.classList.contains('hidden');
+            if (willOpen) {
+                prepareForgotCodeBox(state.selectedEmployee);
+                box.classList.remove('hidden');
+                var last4Input = document.getElementById('forgot-phone-last4');
+                if (last4Input) {
+                    setTimeout(function() { last4Input.focus(); }, 40);
+                }
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function closeForgotCodeBox() {
+            var box = document.getElementById('forgot-code-box');
+            var last4Input = document.getElementById('forgot-phone-last4');
+            var resendBtn = document.getElementById('btn-resend-code');
+            if (last4Input) last4Input.value = '';
+            if (resendBtn) resendBtn.disabled = true;
+            if (box) box.classList.add('hidden');
+        }
+
+        function prepareForgotCodeBox(employee) {
+            var digits = getPhoneDigits(employee ? employee.phone : '');
+            var prefixEl = document.getElementById('forgot-phone-prefix');
+            var last4Input = document.getElementById('forgot-phone-last4');
+            var resendBtn = document.getElementById('btn-resend-code');
+            var feedbackEl = document.getElementById('forgot-phone-feedback');
+
+            var firstSix = digits.length >= 6 ? digits.slice(0, 6) : (digits || '------');
+            if (prefixEl) prefixEl.textContent = firstSix;
+            if (last4Input) last4Input.value = '';
+            if (resendBtn) resendBtn.disabled = true;
+
+            if (feedbackEl) {
+                if (digits.length < 10) {
+                    feedbackEl.className = 'text-xs font-semibold text-rose-600';
+                    feedbackEl.textContent = 'El teléfono registrado no tiene 10 dígitos completos.';
+                } else {
+                    feedbackEl.className = 'text-xs font-semibold text-slate-600';
+                    feedbackEl.textContent = 'Escribe los últimos 4 dígitos de tu teléfono registrado.';
+                }
+            }
+        }
+
+        function handleForgotPhoneLast4Input() {
+            var last4Input = document.getElementById('forgot-phone-last4');
+            var resendBtn = document.getElementById('btn-resend-code');
+            var feedbackEl = document.getElementById('forgot-phone-feedback');
+            if (!last4Input || !resendBtn) return;
+
+            var cleaned = last4Input.value.replace(/[^0-9]/g, '').slice(0, 4);
+            if (last4Input.value !== cleaned) {
+                last4Input.value = cleaned;
+            }
+
+            var emp = state.selectedEmployee;
+            var digits = getPhoneDigits(emp ? emp.phone : '');
+            var expectedLast4 = digits.length >= 4 ? digits.slice(-4) : '';
+
+            if (!emp || digits.length < 10) {
+                resendBtn.disabled = true;
+                return;
+            }
+
+            if (cleaned.length < 4) {
+                resendBtn.disabled = true;
+                if (feedbackEl) {
+                    feedbackEl.className = 'text-xs font-semibold text-slate-600';
+                    feedbackEl.textContent = 'Ingresa los 4 últimos dígitos (' + cleaned.length + '/4).';
+                }
+                return;
+            }
+
+            if (cleaned === expectedLast4) {
+                resendBtn.disabled = false;
+                if (feedbackEl) {
+                    feedbackEl.className = 'text-xs font-semibold text-emerald-700';
+                    feedbackEl.textContent = '✓ Teléfono confirmado. Ya puedes pulsar "Reenviar código".';
+                }
+            } else {
+                resendBtn.disabled = true;
+                if (feedbackEl) {
+                    feedbackEl.className = 'text-xs font-semibold text-rose-600';
+                    feedbackEl.textContent = '✕ Los últimos 4 dígitos no coinciden con el teléfono registrado.';
+                }
+            }
+        }
+
+        function resendEmployeeAccessCode() {
+            var resendBtn = document.getElementById('btn-resend-code');
+            if (!state.selectedEmployee || (resendBtn && resendBtn.disabled)) return;
+
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === state.selectedEmployee.id) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+            if (!emp) return;
+
+            var digits = getPhoneDigits(emp.phone);
+            var last4Input = document.getElementById('forgot-phone-last4');
+            var enteredLast4 = last4Input ? last4Input.value.trim() : '';
+            if (digits.length < 10 || enteredLast4 !== digits.slice(-4)) {
+                showToast('Confirma primero los últimos 4 dígitos del teléfono registrado.', 'error');
+                return;
+            }
+
+            // Mantiene siempre el mismo código otorgado la primera vez
+            ensureEmployeeAccessCode(emp);
+            sendWhatsAppAccessCode(emp);
+            closeForgotCodeBox();
         }
 
         function formatWhatsAppPhone(phone) {
@@ -1319,6 +1495,7 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
             if (curpDisplayEl) curpDisplayEl.value = '';
             if (codeInputEl) codeInputEl.value = '';
             if (cardEl) cardEl.classList.add('hidden');
+            closeForgotCodeBox();
 
             updateActionButtonsState();
         }
@@ -1819,9 +1996,9 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
         function sendWhatsAppById(empId) {
             var emp = state.employees.find(function(e) { return e.id === empId; });
             if (!emp) return;
-            if (!emp.accessCode) {
-                emp.accessCode = generateRandomAccessCode();
-                saveEmployees();
+            var hadCode = Boolean(emp.accessCode);
+            ensureEmployeeAccessCode(emp);
+            if (!hadCode) {
                 renderAdminEmployeesTable();
             }
             sendWhatsAppAccessCode(emp);
