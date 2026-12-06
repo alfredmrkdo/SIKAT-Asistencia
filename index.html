@@ -874,7 +874,7 @@ notify pgrst, 'reload schema';</pre>
 
         // Pega aqui tu Project URL y Anon Public Key de Supabase para que queden conectados
         // automaticamente en cualquier dispositivo donde abras el archivo:
-        var PRECONFIGURED_SUPABASE_URL = '';
+        var PRECONFIGURED_SUPABASE_URL = 'https://bdltdwnprwmdrzdqqumo.supabase.co';
         var PRECONFIGURED_SUPABASE_KEY = '';
 
         // Opcional: URL de webhook / automatizacion (Make, n8n, Zapier, Apps Script o backend)
@@ -976,9 +976,12 @@ notify pgrst, 'reload schema';</pre>
                 }
                 state.logs = rawLogs ? JSON.parse(rawLogs) : [];
 
-                state.supabaseUrl = (PRECONFIGURED_SUPABASE_URL && PRECONFIGURED_SUPABASE_URL.trim())
-                    ? PRECONFIGURED_SUPABASE_URL.trim().replace(/\/$/, '')
-                    : ((savedUrl && savedUrl.trim()) ? savedUrl.trim().replace(/\/$/, '') : '');
+                var cleanedSavedUrl = normalizeSupabaseUrl(savedUrl);
+                var cleanedPreUrl = normalizeSupabaseUrl(PRECONFIGURED_SUPABASE_URL);
+                state.supabaseUrl = cleanedSavedUrl || cleanedPreUrl || '';
+                if (savedUrl && cleanedSavedUrl && savedUrl.trim() !== cleanedSavedUrl) {
+                    localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, cleanedSavedUrl);
+                }
                 state.supabaseKey = (PRECONFIGURED_SUPABASE_KEY && PRECONFIGURED_SUPABASE_KEY.trim())
                     ? PRECONFIGURED_SUPABASE_KEY.trim()
                     : ((savedKey && savedKey.trim()) ? savedKey.trim() : '');
@@ -998,6 +1001,15 @@ notify pgrst, 'reload schema';</pre>
                 state.admins = DEFAULT_ADMINS.slice();
                 state.logs = [];
             }
+        }
+
+        function normalizeSupabaseUrl(rawUrl) {
+            if (!rawUrl) return '';
+            return String(rawUrl)
+                .trim()
+                .replace(/\/+$/, '')
+                .replace(/\/rest(\/v1)?$/i, '')
+                .replace(/\/+$/, '');
         }
 
         function isSupabaseConfigured() {
@@ -2419,7 +2431,7 @@ notify pgrst, 'reload schema';</pre>
         function saveSupabaseConfig() {
             var urlInput = document.getElementById('supabase-url-input');
             var keyInput = document.getElementById('supabase-key-input');
-            var url = urlInput ? urlInput.value.trim().replace(/\/$/, '') : '';
+            var url = normalizeSupabaseUrl(urlInput ? urlInput.value : '');
             var key = keyInput ? keyInput.value.trim() : '';
 
             if (!url || !key) {
@@ -2451,7 +2463,7 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function supabaseRequest(path, method, bodyObj, extraHeaders) {
-            var endpoint = state.supabaseUrl + '/rest/v1/' + path;
+            var endpoint = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/' + path;
             var headers = {
                 'apikey': state.supabaseKey,
                 'Authorization': 'Bearer ' + state.supabaseKey,
