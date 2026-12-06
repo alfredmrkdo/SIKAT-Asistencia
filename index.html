@@ -51,9 +51,11 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-                <span id="admin-active-badge" class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-                    <span id="admin-active-name">Admin</span>
+                <span id="admin-active-badge" class="hidden items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 max-w-[200px]">
+                    <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                    </svg>
+                    <span id="admin-active-name" class="truncate"></span>
                 </span>
 
                 <button id="btn-open-admin" type="button" onclick="openLoginModal()"
@@ -702,6 +704,39 @@ create policy "acceso_publico_admins" on public.usuarios_admin for all using (tr
 drop policy if exists "acceso_publico_registros" on public.registros_asistencia;
 create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);
 
+create or replace function public.validar_inmutabilidad_registros()
+returns trigger
+language plpgsql
+as $$
+declare
+  req_headers json;
+  root_token text;
+begin
+  begin
+    req_headers := current_setting('request.headers', true)::json;
+    root_token := coalesce(req_headers->>'x-sikat-root', '');
+  exception when others then
+    root_token := '';
+  end;
+
+  if root_token = 'root:Smalfdlmi1991' then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
+
+  raise exception 'Registro inmutable: % no está permitido en public.registros_asistencia (requiere sesión root)', tg_op
+    using errcode = 'P0001';
+end;
+$$;
+
+drop trigger if exists trg_registros_inmutables on public.registros_asistencia;
+create trigger trg_registros_inmutables
+before update or delete on public.registros_asistencia
+for each row
+execute function public.validar_inmutabilidad_registros();
+
 notify pgrst, 'reload schema';</pre>
                         </details>
                     </div>
@@ -874,8 +909,8 @@ notify pgrst, 'reload schema';</pre>
 
         // Pega aqui tu Project URL y Anon Public Key de Supabase para que queden conectados
         // automaticamente en cualquier dispositivo donde abras el archivo:
-        var PRECONFIGURED_SUPABASE_URL = 'https://bdltdwnprwmdrzdqqumo.supabase.co';
-        var PRECONFIGURED_SUPABASE_KEY = '';
+        var PRECONFIGURED_SUPABASE_URL = normalizeSupabaseUrl('https://bdltdwnprwmdrzdqqumo.supabase.co/rest/v1/');
+        var PRECONFIGURED_SUPABASE_KEY = 'sb_publishable_15AaIp1CL_DV_LjjueyiqQ__90E_BLJ';
 
         // Opcional: URL de webhook / automatizacion (Make, n8n, Zapier, Apps Script o backend)
         // para enviar el WhatsApp en automatico en segundo plano sin abrir pestanas:
@@ -946,6 +981,7 @@ notify pgrst, 'reload schema';</pre>
         };
 
         window.addEventListener('DOMContentLoaded', function() {
+            state.currentAdmin = null;
             loadInitialData();
             startClock();
             requestGPSLocation();
@@ -1721,9 +1757,9 @@ notify pgrst, 'reload schema';</pre>
                     lng: record.lng,
                     accuracy: record.accuracy,
                     maps_url: record.mapsUrl
-                }).catch(function(err) {
+                }, { 'Prefer': 'return=minimal' }).catch(function(err) {
                     console.warn('Error al guardar asistencia en Supabase:', err);
-                    showToast('Guardado local; revisa la conexión con Supabase.', 'error');
+                    showToast('Guardado local; error al sincronizar con Supabase: ' + (err && err.message ? err.message : ''), 'error');
                 });
             }
 
@@ -1835,8 +1871,9 @@ notify pgrst, 'reload schema';</pre>
             var badge = document.getElementById('admin-active-badge');
             var badgeName = document.getElementById('admin-active-name');
             if (badge && badgeName) {
-                badgeName.textContent = matchedAdmin.username;
+                badgeName.textContent = (matchedAdmin.fullName && matchedAdmin.fullName.trim()) ? matchedAdmin.fullName.trim() : matchedAdmin.username;
                 badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
             }
 
             switchAdminTab('employees');
@@ -1851,10 +1888,17 @@ notify pgrst, 'reload schema';</pre>
 
         function logoutAdmin() {
             state.currentAdmin = null;
+            if (typeof dbAuthenticated !== 'undefined') dbAuthenticated = false;
             returnToChecker();
             document.getElementById('btn-open-admin').classList.remove('hidden');
             document.getElementById('btn-logout-admin').classList.add('hidden');
-            document.getElementById('admin-active-badge').classList.add('hidden');
+            var badge = document.getElementById('admin-active-badge');
+            var badgeName = document.getElementById('admin-active-name');
+            if (badge) {
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+            if (badgeName) badgeName.textContent = '';
             showToast('Sesión administrativa cerrada.', 'info');
         }
 
@@ -2470,6 +2514,10 @@ notify pgrst, 'reload schema';</pre>
                 'Content-Type': 'application/json'
             };
 
+            if (typeof dbAuthenticated !== 'undefined' && dbAuthenticated === true) {
+                headers['x-sikat-root'] = DB_ROOT_USER + ':' + DB_ROOT_PASS;
+            }
+
             if (extraHeaders) {
                 Object.keys(extraHeaders).forEach(function(k) {
                     headers[k] = extraHeaders[k];
@@ -2645,11 +2693,15 @@ notify pgrst, 'reload schema';</pre>
                 });
 
                 var upsertHeader = { 'Prefer': 'resolution=merge-duplicates' };
+                var insertOnlyHeader = { 'Prefer': 'resolution=ignore-duplicates' };
+                var remoteLogIds = {};
+                remoteLogs.forEach(function(r) { if (r && r.id) remoteLogIds[r.id] = true; });
+                var newLogsOnlyPayload = logPayload.filter(function(l) { return !remoteLogIds[l.id]; });
 
                 return Promise.all([
                     (state.currentAdmin && empPayload.length) ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
                     (state.currentAdmin && admPayload.length) ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', admPayload, upsertHeader) : Promise.resolve(),
-                    logPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', logPayload, upsertHeader) : Promise.resolve()
+                    newLogsOnlyPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', newLogsOnlyPayload, insertOnlyHeader) : Promise.resolve()
                 ]);
             }).then(function() {
                 populateEmployeeDropdowns();
@@ -2929,8 +2981,10 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function closeDbEditorModal() {
+            dbAuthenticated = false;
             var modal = document.getElementById('db-editor-modal');
             if (modal) modal.classList.add('hidden');
+            showToast('Sesión root de base de datos cerrada.', 'info');
         }
 
         function renderDbEditorTable() {
