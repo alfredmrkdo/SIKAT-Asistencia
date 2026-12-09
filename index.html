@@ -3564,7 +3564,7 @@ notify pgrst, 'reload schema';</pre>
         }
     </script>
 
-    <div id="db-login-modal" style="display: none;" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="db-login-modal" style="display: none; position: fixed; inset: 0; z-index: 9999;" class="hidden fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
             <button type="button" onclick="closeDbLoginModal()" aria-label="Cerrar ventana"
                 class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
@@ -3621,7 +3621,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="db-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="db-editor-modal" style="display: none; position: fixed; inset: 0; z-index: 9998;" class="hidden fixed inset-0 z-[9998] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-[1400px] w-full p-5 sm:p-6 my-auto max-h-[93vh] flex flex-col animate-fade-in">
             <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 shrink-0">
                 <div>
@@ -4074,6 +4074,9 @@ notify pgrst, 'reload schema';</pre>
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.style.display = 'flex';
+                modal.style.position = 'fixed';
+                modal.style.inset = '0';
+                modal.style.zIndex = '9999';
                 setTimeout(function() {
                     var u = document.getElementById('db-login-username');
                     if (u) u.focus();
@@ -4117,6 +4120,9 @@ notify pgrst, 'reload schema';</pre>
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.style.display = 'flex';
+                modal.style.position = 'fixed';
+                modal.style.inset = '0';
+                modal.style.zIndex = '9998';
                 discoverSupabaseTables().then(function() {
                     selectSqlTable(activeDbTable || 'registros_asistencia');
                 });
@@ -4133,6 +4139,15 @@ notify pgrst, 'reload schema';</pre>
             }
             showToast('Sesión root de base de datos cerrada.', 'info');
         }
+
+        window.openDbLoginModal = openDbLoginModal;
+        window.closeDbLoginModal = closeDbLoginModal;
+        window.handleDbLogin = handleDbLogin;
+        window.openDbEditorModal = openDbEditorModal;
+        window.closeDbEditorModal = closeDbEditorModal;
+        window.selectSqlTable = selectSqlTable;
+        window.discoverAndRefreshRootDb = discoverAndRefreshRootDb;
+        window.addOrSelectCustomSqlTable = addOrSelectCustomSqlTable;
 
         function getTableColumns(tableName, rows) {
             if (tableName === 'registros_asistencia') {
@@ -4494,7 +4509,7 @@ notify pgrst, 'reload schema';</pre>
                 setSqlFeedback('UPDATE aplicado a id = ' + targetId + ' en ' + activeDbTable + '.', 'success');
                 showToast('Registro actualizado vía SQL.', 'success');
             } else {
-                setSqlFeedback('Tabla "' + activeDbTable + '" seleccionada. Usa la tabla para editar o DELETE/UPDATE con WHERE id = '...'.', 'info');
+                setSqlFeedback('Tabla "' + activeDbTable + '" seleccionada. Usa la tabla para editar o DELETE/UPDATE con WHERE id = \'\'\'...', 'info');
             }
         }
 
