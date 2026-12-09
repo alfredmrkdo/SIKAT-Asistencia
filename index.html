@@ -911,14 +911,20 @@ execute function public.validar_borrado_admin();
 create or replace function public.validar_inmutabilidad_registros()
 returns trigger
 language plpgsql
+security definer
+set search_path = public
 as $$
 declare
-  req_headers json;
+  req_headers jsonb;
   root_token text;
 begin
   begin
-    req_headers := current_setting('request.headers', true)::json;
-    root_token := coalesce(req_headers->>'x-sikat-root', '');
+    req_headers := coalesce(current_setting('request.headers', true), '{}')::jsonb;
+    root_token := coalesce(
+      req_headers->>'x-sikat-root',
+      req_headers->>'X-Sikat-Root',
+      ''
+    );
   exception when others then
     root_token := '';
   end;
@@ -4441,6 +4447,9 @@ notify pgrst, 'reload schema';</pre>
                                 showToast(msg, 'success');
                             });
                         }).catch(function(err) {
+                            if (activeDbTable === targetTable) {
+                                renderDbEditorTable();
+                            }
                             var errMsg = 'Error en DELETE de ' + targetTable + ' (id = ' + recordId + '): ' + err.message;
                             setSqlFeedback(errMsg, 'error');
                             showToast(errMsg, 'error');
