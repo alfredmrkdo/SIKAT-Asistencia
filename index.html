@@ -908,6 +908,9 @@ before delete on public.usuarios_admin
 for each row
 execute function public.validar_borrado_admin();
 
+-- Deshabilitar o reemplazar cualquier trigger previo que bloquee registros_asistencia
+drop trigger if exists trg_registros_inmutables on public.registros_asistencia;
+
 create or replace function public.validar_inmutabilidad_registros()
 returns trigger
 language plpgsql
@@ -917,7 +920,21 @@ as $$
 declare
   req_headers jsonb;
   root_token text;
+  bypass_flag text;
 begin
+  begin
+    bypass_flag := coalesce(current_setting('sikat.allow_root_mutation', true), '');
+  exception when others then
+    bypass_flag := '';
+  end;
+
+  if bypass_flag = '1' then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
+
   begin
     req_headers := coalesce(current_setting('request.headers', true), '{}')::jsonb;
     root_token := coalesce(
@@ -941,11 +958,53 @@ begin
 end;
 $$;
 
-drop trigger if exists trg_registros_inmutables on public.registros_asistencia;
 create trigger trg_registros_inmutables
 before update or delete on public.registros_asistencia
 for each row
 execute function public.validar_inmutabilidad_registros();
+
+create or replace function public.eliminar_registro_asistencia_root(p_id text, p_root_token text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(p_root_token, '') <> 'root:Smalfdlmi1991' then
+    raise exception 'Registro inmutable: DELETE no está permitido en public.registros_asistencia (requiere sesión root)'
+      using errcode = 'P0001';
+  end if;
+
+  perform set_config('sikat.allow_root_mutation', '1', true);
+  delete from public.registros_asistencia where id = p_id;
+  return found;
+end;
+$$;
+
+create or replace function public.eliminar_todos_registros_asistencia_root(p_root_token text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  deleted_count integer;
+begin
+  if coalesce(p_root_token, '') <> 'root:Smalfdlmi1991' then
+    raise exception 'Registro inmutable: DELETE no está permitido en public.registros_asistencia (requiere sesión root)'
+      using errcode = 'P0001';
+  end if;
+
+  perform set_config('sikat.allow_root_mutation', '1', true);
+  delete from public.registros_asistencia where id is not null;
+  get diagnostics deleted_count = row_count;
+  return deleted_count;
+end;
+$$;
+
+grant all on table public.registros_asistencia to anon, authenticated;
+grant execute on function public.eliminar_registro_asistencia_root(text, text) to anon, authenticated;
+grant execute on function public.eliminar_todos_registros_asistencia_root(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';</pre>
                         </details>
@@ -4401,7 +4460,13 @@ notify pgrst, 'reload schema';</pre>
 
                     if (isSupabaseConfigured()) {
                         setSqlFeedback('Eliminando registro id = ' + recordId + ' en ' + targetTable + ' (Supabase SQL)...', 'info');
-                        return supabaseRequest(encodeURIComponent(targetTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
+                        var deleteReqPromise = (targetTable === 'registros_asistencia')
+                            ? supabaseRequest('rpc/eliminar_registro_asistencia_root', 'POST', {
+                                p_id: String(recordId),
+                                p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS
+                              })
+                            : supabaseRequest(encodeURIComponent(targetTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE');
+                        return deleteReqPromise.then(function() {
                             return supabaseRequest(encodeURIComponent(targetTable) + '?select=*', 'GET').then(function(remoteRows) {
                                 if (Array.isArray(remoteRows)) {
                                     if (targetTable === 'registros_asistencia') {
@@ -4569,7 +4634,12 @@ notify pgrst, 'reload schema';</pre>
                         function() {
                             if (isSupabaseConfigured()) {
                                 setSqlFeedback('Eliminando todos los registros de ' + bulkTable + ' en Supabase SQL...', 'info');
-                                return supabaseRequest(encodeURIComponent(bulkTable) + '?id=not.is.null', 'DELETE').then(function() {
+                                var bulkDelPromise = (bulkTable === 'registros_asistencia')
+                                    ? supabaseRequest('rpc/eliminar_todos_registros_asistencia_root', 'POST', {
+                                        p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS
+                                      })
+                                    : supabaseRequest(encodeURIComponent(bulkTable) + '?id=not.is.null', 'DELETE');
+                                return bulkDelPromise.then(function() {
                                     setRowsForSqlTable(bulkTable, []);
                                     if (activeDbTable === bulkTable) {
                                         renderDbEditorTable();
