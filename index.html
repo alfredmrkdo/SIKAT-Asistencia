@@ -908,9 +908,10 @@ before delete on public.usuarios_admin
 for each row
 execute function public.validar_borrado_admin();
 
--- Deshabilitar o reemplazar cualquier trigger previo que bloquee registros_asistencia
+-- 1) Quitar cualquier trigger previo que bloquee registros_asistencia
 drop trigger if exists trg_registros_inmutables on public.registros_asistencia;
 
+-- Permitir que la sesión/transacción activa marque mutaciones root o de administrador
 create or replace function public.validar_inmutabilidad_registros()
 returns trigger
 language plpgsql
@@ -963,6 +964,7 @@ before update or delete on public.registros_asistencia
 for each row
 execute function public.validar_inmutabilidad_registros();
 
+-- RPC root para ELIMINAR 1 registro de asistencia (y también soporta eliminar por id)
 create or replace function public.eliminar_registro_asistencia_root(p_id text, p_root_token text)
 returns boolean
 language plpgsql
@@ -981,6 +983,78 @@ begin
 end;
 $$;
 
+-- RPC root para EDITAR (UPDATE) 1 registro de asistencia desde Ver DB
+create or replace function public.actualizar_registro_asistencia_root(p_id text, p_root_token text, p_data jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_date text;
+  v_time text;
+  v_type text;
+  v_employee_id text;
+  v_employee_name text;
+  v_curp text;
+  v_nss text;
+  v_phone text;
+  v_lat double precision;
+  v_lng double precision;
+  v_accuracy integer;
+  v_maps_url text;
+begin
+  if coalesce(p_root_token, '') <> 'root:Smalfdlmi1991' then
+    raise exception 'Registro inmutable: UPDATE no está permitido en public.registros_asistencia (requiere sesión root)'
+      using errcode = 'P0001';
+  end if;
+
+  perform set_config('sikat.allow_root_mutation', '1', true);
+
+  select
+    coalesce(p_data->>'date', date),
+    coalesce(p_data->>'time', time),
+    coalesce(p_data->>'type', type),
+    coalesce(p_data->>'employee_id', employee_id),
+    coalesce(p_data->>'employee_name', employee_name),
+    coalesce(p_data->>'curp', curp),
+    coalesce(p_data->>'nss', nss),
+    coalesce(p_data->>'phone', phone),
+    case when p_data ? 'lat' and nullif(p_data->>'lat', '') is not null then (p_data->>'lat')::double precision else lat end,
+    case when p_data ? 'lng' and nullif(p_data->>'lng', '') is not null then (p_data->>'lng')::double precision else lng end,
+    case when p_data ? 'accuracy' and nullif(p_data->>'accuracy', '') is not null then (p_data->>'accuracy')::integer else accuracy end,
+    coalesce(p_data->>'maps_url', maps_url)
+  into
+    v_date, v_time, v_type, v_employee_id, v_employee_name,
+    v_curp, v_nss, v_phone, v_lat, v_lng, v_accuracy, v_maps_url
+  from public.registros_asistencia
+  where id = p_id;
+
+  if not found then
+    return false;
+  end if;
+
+  update public.registros_asistencia
+  set
+    date = v_date,
+    time = v_time,
+    type = v_type,
+    employee_id = v_employee_id,
+    employee_name = v_employee_name,
+    curp = v_curp,
+    nss = v_nss,
+    phone = v_phone,
+    lat = v_lat,
+    lng = v_lng,
+    accuracy = v_accuracy,
+    maps_url = v_maps_url
+  where id = p_id;
+
+  return found;
+end;
+$$;
+
+-- RPC root para ELIMINAR TODOS los registros de asistencia
 create or replace function public.eliminar_todos_registros_asistencia_root(p_root_token text)
 returns integer
 language plpgsql
@@ -1004,6 +1078,7 @@ $$;
 
 grant all on table public.registros_asistencia to anon, authenticated;
 grant execute on function public.eliminar_registro_asistencia_root(text, text) to anon, authenticated;
+grant execute on function public.actualizar_registro_asistencia_root(text, text, jsonb) to anon, authenticated;
 grant execute on function public.eliminar_todos_registros_asistencia_root(text) to anon, authenticated;
 
 notify pgrst, 'reload schema';</pre>
@@ -4423,7 +4498,14 @@ notify pgrst, 'reload schema';</pre>
             var actualId = getRowIdentifier(currentRow, idx);
             if (isSupabaseConfigured()) {
                 var payload = mapFrontendRowToSupabase(activeDbTable, currentRow);
-                supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(actualId), 'PATCH', payload).then(function() {
+                var updatePromise = (activeDbTable === 'registros_asistencia')
+                    ? supabaseRequest('rpc/actualizar_registro_asistencia_root', 'POST', {
+                        p_id: String(actualId),
+                        p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS,
+                        p_data: payload
+                      })
+                    : supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(actualId), 'PATCH', payload);
+                updatePromise.then(function() {
                     setSqlFeedback('Registro ' + actualId + ' actualizado en ' + activeDbTable + ' (Supabase SQL).', 'success');
                 }).catch(function(err) {
                     setSqlFeedback('Guardado local; error en Supabase SQL (' + activeDbTable + '): ' + err.message, 'error');
@@ -4691,7 +4773,14 @@ notify pgrst, 'reload schema';</pre>
                 setRowsForSqlTable(activeDbTable, rows);
                 renderDbEditorTable();
                 if (isSupabaseConfigured()) {
-                    supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(targetId), 'PATCH', mapFrontendRowToSupabase(activeDbTable, updatedRow)).catch(function(err) {
+                    var quickUpdPromise = (activeDbTable === 'registros_asistencia')
+                        ? supabaseRequest('rpc/actualizar_registro_asistencia_root', 'POST', {
+                            p_id: String(targetId),
+                            p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS,
+                            p_data: mapFrontendRowToSupabase(activeDbTable, updatedRow)
+                          })
+                        : supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(targetId), 'PATCH', mapFrontendRowToSupabase(activeDbTable, updatedRow));
+                    quickUpdPromise.catch(function(err) {
                         setSqlFeedback('Error en Supabase UPDATE: ' + err.message, 'error');
                     });
                 }
