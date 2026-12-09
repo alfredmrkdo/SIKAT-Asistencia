@@ -1918,3 +1918,1921 @@ notify pgrst, 'reload schema';</pre>
                 } else {
                     codeStatusEl.className = 'text-xs font-semibold text-rose-600';
                     codeStatusEl.textContent = '✕ Código incorrecto para el colaborador seleccionado.';
+                }
+            }
+
+            var isGpsValid = Boolean(
+                state.gps.active &&
+                state.gps.lat !== null &&
+                state.gps.lng !== null
+            );
+
+            var hasAlreadyRegistered = SINGLE_ENTRY_PER_PERSON && hasPersonAlreadyRegistered(state.selectedEmployee);
+            var canRegister = isGpsValid && isEmployeeValid && isCodeValid && !hasAlreadyRegistered;
+
+            if (btnIn) btnIn.disabled = !canRegister;
+            if (btnOut) btnOut.disabled = !canRegister;
+
+            if (!banner) return;
+
+            if (hasAlreadyRegistered) {
+                banner.className = 'bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-indigo-800 font-medium';
+                banner.innerHTML = '<strong>Límite alcanzado (1 registro por persona):</strong> Ya se generó el registro permitido para este enlace/colaborador.';
+            } else if (canRegister) {
+                banner.className = 'bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-emerald-800 font-medium';
+                banner.innerHTML = 'Identidad confirmada para <strong>' + escapeHTML(matchedEmployee.name) + '</strong> con GPS activo.';
+            } else if (!isGpsValid && !isEmployeeValid) {
+                banner.className = 'bg-slate-100 border border-slate-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-slate-600 font-medium';
+                banner.innerHTML = 'Para habilitar los botones debes: <strong>1) Activar el GPS</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código</strong>.';
+            } else if (!isGpsValid) {
+                banner.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-rose-700 font-medium';
+                banner.innerHTML = '<strong>GPS obligatorio:</strong> La ubicación GPS debe estar activa para registrar ingreso o salida.';
+            } else if (!isEmployeeValid) {
+                banner.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-amber-800 font-medium';
+                banner.innerHTML = '<strong>Colaborador requerido:</strong> Selecciona un colaborador activo de la lista desplegable.';
+            } else if (!enteredCode) {
+                banner.className = 'bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-amber-800 font-medium';
+                banner.innerHTML = '<strong>Código requerido:</strong> Escribe el código personal enviado por WhatsApp a <strong>' + escapeHTML(matchedEmployee.name) + '</strong>.';
+            } else {
+                banner.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-center text-xs sm:text-sm text-rose-700 font-medium';
+                banner.innerHTML = '<strong>Código no coincide:</strong> El código ingresado no corresponde a <strong>' + escapeHTML(matchedEmployee.name) + '</strong>. No puedes registrar por otro colaborador.';
+            }
+        }
+
+        function hasPersonAlreadyRegistered(employee) {
+            if (!SINGLE_ENTRY_PER_PERSON) return false;
+            if (state.singleEntryUsed) return true;
+            if (employee && employee.curp) {
+                var targetCurp = String(employee.curp).toUpperCase();
+                var existsForEmployee = state.logs.some(function(log) {
+                    return String(log.curp || '').toUpperCase() === targetCurp;
+                });
+                if (existsForEmployee) return true;
+            }
+            return false;
+        }
+
+        function markSingleEntryUsed() {
+            state.singleEntryUsed = true;
+            try {
+                localStorage.setItem(ONE_ENTRY_STORAGE_KEY, 'true');
+            } catch (e) {}
+        }
+
+        function resetSingleEntryLimit() {
+            state.singleEntryUsed = false;
+            try {
+                localStorage.removeItem(ONE_ENTRY_STORAGE_KEY);
+            } catch (e) {}
+            updateActionButtonsState();
+            showToast('Límite desactivado: se permiten múltiples registros.', 'info');
+        }
+
+        function registerAttendance(movementType) {
+            var activeEmp = null;
+            if (state.selectedEmployee) {
+                for (var i = 0; i < state.employees.length; i++) {
+                    if (state.employees[i].id === state.selectedEmployee.id && Boolean(state.employees[i].active)) {
+                        activeEmp = state.employees[i];
+                        break;
+                    }
+                }
+            }
+
+            if (!activeEmp) {
+                showToast('Solo colaboradores activos registrados pueden marcar asistencia.', 'error');
+                clearSelectedEmployee();
+                return;
+            }
+
+            var codeInputEl = document.getElementById('employee-code-input');
+            var enteredCode = codeInputEl ? codeInputEl.value.trim() : '';
+            if (!enteredCode || enteredCode !== String(activeEmp.accessCode || '')) {
+                showToast('Código incorrecto: no puedes generar registros sin el código personal del colaborador seleccionado.', 'error');
+                updateActionButtonsState();
+                return;
+            }
+
+            if (!state.gps.active || state.gps.lat === null || state.gps.lng === null) {
+                showToast('El GPS es obligatorio y debe estar activo para registrar.', 'error');
+                requestGPSLocation();
+                return;
+            }
+
+            if (SINGLE_ENTRY_PER_PERSON && hasPersonAlreadyRegistered(activeEmp)) {
+                showToast('Esta persona o enlace ya generó su registro único permitido.', 'error');
+                updateActionButtonsState();
+                return;
+            }
+
+            var now = new Date();
+            var year = now.getFullYear();
+            var month = String(now.getMonth() + 1);
+            if (month.length < 2) month = '0' + month;
+            var day = String(now.getDate());
+            if (day.length < 2) day = '0' + day;
+            var dateISO = year + '-' + month + '-' + day;
+
+            var timeStr = now.toLocaleTimeString('es-MX', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+
+            var mapsUrl = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
+
+            var record = {
+                id: 'REG-' + Date.now(),
+                date: dateISO,
+                time: timeStr,
+                type: movementType,
+                employeeId: activeEmp.id,
+                employeeName: activeEmp.name,
+                curp: activeEmp.curp,
+                nss: activeEmp.nss,
+                phone: activeEmp.phone || '',
+                lat: state.gps.lat,
+                lng: state.gps.lng,
+                accuracy: state.gps.accuracy !== null && state.gps.accuracy !== undefined ? state.gps.accuracy : 0,
+                mapsUrl: mapsUrl
+            };
+
+            state.logs.unshift(record);
+            saveLogs();
+            if (SINGLE_ENTRY_PER_PERSON) {
+                markSingleEntryUsed();
+            }
+            renderRecentLogs();
+            if (state.currentAdmin) {
+                renderReportsTable();
+            }
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('registros_asistencia', 'POST', {
+                    id: record.id,
+                    date: record.date,
+                    time: record.time,
+                    type: record.type,
+                    employee_id: record.employeeId,
+                    employee_name: record.employeeName,
+                    curp: record.curp,
+                    nss: record.nss,
+                    phone: record.phone,
+                    lat: record.lat,
+                    lng: record.lng,
+                    accuracy: record.accuracy,
+                    maps_url: record.mapsUrl
+                }, { 'Prefer': 'return=minimal' }).catch(function(err) {
+                    console.warn('Error al guardar asistencia en Supabase:', err);
+                    showToast('Guardado local; error al sincronizar con Supabase: ' + (err && err.message ? err.message : ''), 'error');
+                });
+            }
+
+            var label = movementType === 'ENTRADA' ? 'Ingreso' : 'Salida';
+            showToast(label + ' registrado para ' + activeEmp.name + ' (' + timeStr + ').', 'success');
+            clearSelectedEmployee();
+        }
+
+        function renderRecentLogs() {
+            var tbody = document.getElementById('recent-logs-tbody');
+            var countBadge = document.getElementById('recent-logs-count');
+
+            if (countBadge) {
+                countBadge.textContent = state.logs.length + ' ' + (state.logs.length === 1 ? 'registro' : 'registros');
+            }
+
+            if (!tbody) return;
+
+            var recent = state.logs.slice(0, 10);
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Aún no hay registros de ingreso o salida.</td></tr>';
+                return;
+            }
+
+            var htmlRows = recent.map(function(log) {
+                var isEntry = log.type === 'ENTRADA';
+                var badgeClass = isEntry
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                var label = isEntry ? 'Ingreso' : 'Salida';
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<span class="font-semibold text-slate-800">' + escapeHTML(log.date) + '</span>' +
+                        '<span class="text-slate-500 ml-1.5">' + escapeHTML(log.time) + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 whitespace-nowrap">' +
+                        '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ' + badgeClass + '">' + label + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' +
+                        '<div>' + escapeHTML(maskCurpFirst10(log.curp)) + '</div>' +
+                        '<div class="text-slate-400">NSS: ' + escapeHTML(log.nss) + '</div>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<div class="text-slate-700">' + escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) + '</div>' +
+                        '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline font-sans font-semibold">' +
+                            'Google Maps (+/-' + escapeHTML(String(log.accuracy)) + 'm)' +
+                        '</a>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function openLoginModal() {
+            var modal = document.getElementById('login-modal');
+            var form = document.getElementById('form-admin-login');
+            var errMsg = document.getElementById('login-error-msg');
+            if (form) form.reset();
+            if (errMsg) errMsg.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                setTimeout(function() {
+                    var userInput = document.getElementById('login-username');
+                    if (userInput) userInput.focus();
+                }, 50);
+            }
+        }
+
+        function closeLoginModal() {
+            var modal = document.getElementById('login-modal');
+            var errMsg = document.getElementById('login-error-msg');
+            if (errMsg) errMsg.classList.add('hidden');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveDeletedTombstones() {
+            localStorage.setItem(STORAGE_KEYS.DELETED_EMPLOYEES, JSON.stringify(state.deletedEmployeeIds || []));
+            localStorage.setItem(STORAGE_KEYS.DELETED_ADMINS, JSON.stringify(state.deletedAdminIds || []));
+        }
+
+        function markEmployeeDeleted(empId) {
+            if (!empId) return;
+            if (state.deletedEmployeeIds.indexOf(empId) === -1) {
+                state.deletedEmployeeIds.push(empId);
+            }
+            saveDeletedTombstones();
+        }
+
+        function markAdminDeleted(admin) {
+            if (!admin) return;
+            if (admin.id && state.deletedAdminIds.indexOf(admin.id) === -1) {
+                state.deletedAdminIds.push(admin.id);
+            }
+            var uname = String(admin.username || '').toLowerCase();
+            if (uname && state.deletedAdminIds.indexOf(uname) === -1) {
+                state.deletedAdminIds.push(uname);
+            }
+            saveDeletedTombstones();
+        }
+
+        function completeAdminLoginWithMatch(matchedAdmin, errMsg) {
+            if (!matchedAdmin) {
+                if (errMsg) errMsg.classList.remove('hidden');
+                showToast('Usuario o contraseña inválidos.', 'error');
+                return;
+            }
+
+            state.currentAdmin = matchedAdmin;
+            if (isSupabaseConfigured() && matchedAdmin) {
+                supabaseRequest('usuarios_admin?on_conflict=username', 'POST', {
+                    id: matchedAdmin.id || 'ADM-1',
+                    full_name: matchedAdmin.fullName || 'Administrador del Sistema',
+                    username: matchedAdmin.username,
+                    password: matchedAdmin.password,
+                    role: matchedAdmin.role || 'Administrador',
+                    created_at: matchedAdmin.createdAt || new Date().toISOString().slice(0, 10)
+                }, { 'Prefer': 'resolution=ignore-duplicates' }).catch(function() {});
+            }
+            closeLoginModal();
+
+            document.getElementById('checker-view').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            logoutMyRecordsSession(true);
+            document.getElementById('admin-panel').classList.remove('hidden');
+            document.getElementById('btn-open-admin').classList.add('hidden');
+            document.getElementById('btn-logout-admin').classList.remove('hidden');
+
+            var badge = document.getElementById('admin-active-badge');
+            var badgeName = document.getElementById('admin-active-name');
+            if (badge && badgeName) {
+                badgeName.textContent = (matchedAdmin.fullName && matchedAdmin.fullName.trim()) ? matchedAdmin.fullName.trim() : matchedAdmin.username;
+                badge.classList.remove('hidden');
+                badge.classList.add('inline-flex');
+            }
+
+            switchAdminTab('employees');
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+            renderReportsTable();
+            renderAdminUsersTable();
+            renderSupabaseConfigUI();
+
+            showToast('Sesión iniciada como ' + matchedAdmin.fullName + '.', 'success');
+        }
+
+        function findMatchingAdmin(usernameInput, passwordInput) {
+            for (var i = 0; i < state.admins.length; i++) {
+                var adm = state.admins[i];
+                if (state.deletedAdminIds.indexOf(adm.id) !== -1 ||
+                    state.deletedAdminIds.indexOf(String(adm.username || '').toLowerCase()) !== -1) {
+                    continue;
+                }
+                if (adm.username.toLowerCase() === usernameInput.toLowerCase() && adm.password === passwordInput) {
+                    return adm;
+                }
+            }
+            return null;
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            var usernameInput = document.getElementById('login-username').value.trim();
+            var passwordInput = document.getElementById('login-password').value;
+            var errMsg = document.getElementById('login-error-msg');
+            if (errMsg) errMsg.classList.add('hidden');
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('usuarios_admin?select=*', 'GET').then(function(remoteAdmins) {
+                    if (Array.isArray(remoteAdmins)) {
+                        var admMap = {};
+                        remoteAdmins.forEach(function(r) {
+                            var uKey = String(r.username || '').toLowerCase();
+                            if (!uKey) return;
+                            if (state.deletedAdminIds.indexOf(r.id) !== -1 || state.deletedAdminIds.indexOf(uKey) !== -1) {
+                                return;
+                            }
+                            admMap[uKey] = {
+                                id: r.id,
+                                fullName: r.full_name,
+                                username: r.username,
+                                password: r.password,
+                                role: r.role || 'Administrador',
+                                createdAt: r.created_at || ''
+                            };
+                        });
+                        var syncedAdmins = Object.keys(admMap).map(function(k) { return admMap[k]; });
+                        if (syncedAdmins.length > 0) {
+                            state.admins = syncedAdmins;
+                            saveAdmins();
+                        }
+                    }
+                    completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+                }).catch(function(err) {
+                    console.warn('Error al consultar usuarios_admin en login:', err);
+                    completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+                });
+                return;
+            }
+
+            completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+        }
+
+        function logoutAdmin() {
+            state.currentAdmin = null;
+            if (typeof dbAuthenticated !== 'undefined') dbAuthenticated = false;
+            returnToChecker();
+            document.getElementById('btn-open-admin').classList.remove('hidden');
+            document.getElementById('btn-logout-admin').classList.add('hidden');
+            var badge = document.getElementById('admin-active-badge');
+            var badgeName = document.getElementById('admin-active-name');
+            if (badge) {
+                badge.classList.add('hidden');
+                badge.classList.remove('inline-flex');
+            }
+            if (badgeName) badgeName.textContent = '';
+            showToast('Sesión administrativa cerrada.', 'info');
+        }
+
+        function returnToChecker() {
+            document.getElementById('admin-panel').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            logoutMyRecordsSession(true);
+            document.getElementById('checker-view').classList.remove('hidden');
+            populateEmployeeDropdowns();
+            renderRecentLogs();
+        }
+
+        function openMyRecordsView() {
+            clearSelectedEmployee();
+            logoutMyRecordsSession(true);
+            populateEmployeeDropdowns();
+            document.getElementById('checker-view').classList.add('hidden');
+            document.getElementById('admin-panel').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.remove('hidden');
+            if (isSupabaseConfigured()) {
+                syncWithSupabase(false);
+            }
+        }
+
+        function closeMyRecordsView() {
+            logoutMyRecordsSession(true);
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            document.getElementById('checker-view').classList.remove('hidden');
+            populateEmployeeDropdowns();
+        }
+
+        function handleMyRecordsEmployeeChange() {
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+            if (codeEl) codeEl.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (state.authenticatedRecordEmployeeId) {
+                state.authenticatedRecordEmployeeId = null;
+                var resultsBox = document.getElementById('my-records-results-container');
+                var tbody = document.getElementById('my-records-tbody');
+                if (resultsBox) resultsBox.classList.add('hidden');
+                if (tbody) tbody.innerHTML = '';
+            }
+        }
+
+        function logoutMyRecordsSession(silent) {
+            state.authenticatedRecordEmployeeId = null;
+            var sel = document.getElementById('my-records-employee-select');
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+            var resultsBox = document.getElementById('my-records-results-container');
+            var tbody = document.getElementById('my-records-tbody');
+            if (sel) sel.value = '';
+            if (codeEl) codeEl.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (resultsBox) resultsBox.classList.add('hidden');
+            if (tbody) tbody.innerHTML = '';
+            if (!silent) {
+                showToast('Consulta personal cerrada.', 'info');
+            }
+        }
+
+        function handleMyRecordsAuth(e) {
+            e.preventDefault();
+            var sel = document.getElementById('my-records-employee-select');
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+
+            var empId = sel ? sel.value : '';
+            var enteredCode = codeEl ? codeEl.value.trim() : '';
+
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId && Boolean(state.employees[i].active)) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+
+            if (!emp || !enteredCode || String(emp.accessCode || '') !== enteredCode) {
+                state.authenticatedRecordEmployeeId = null;
+                var resultsBox = document.getElementById('my-records-results-container');
+                if (resultsBox) resultsBox.classList.add('hidden');
+                if (errEl) errEl.classList.remove('hidden');
+                showToast('Nombre o código personal de WhatsApp incorrecto.', 'error');
+                return;
+            }
+
+            if (errEl) errEl.classList.add('hidden');
+            state.authenticatedRecordEmployeeId = emp.id;
+            renderAuthenticatedEmployeeRecords(emp);
+            showToast('Acceso verificado para ' + emp.name + '.', 'success');
+        }
+
+        function renderAuthenticatedEmployeeRecords(emp) {
+            var resultsBox = document.getElementById('my-records-results-container');
+            var nameEl = document.getElementById('my-records-emp-name');
+            var curpEl = document.getElementById('my-records-emp-curp');
+            var badgeEl = document.getElementById('my-records-count-badge');
+            var tbody = document.getElementById('my-records-tbody');
+
+            if (!emp || state.authenticatedRecordEmployeeId !== emp.id) return;
+
+            var targetId = String(emp.id || '');
+            var targetCurp = String(emp.curp || '').toUpperCase();
+
+            // Filtra estrictamente solo los registros pertenecientes a este colaborador (últimos 10)
+            var ownLogs = state.logs.filter(function(log) {
+                if (log.employeeId && String(log.employeeId) === targetId) return true;
+                if (targetCurp && String(log.curp || '').toUpperCase() === targetCurp) return true;
+                return false;
+            }).slice(0, 10);
+
+            if (nameEl) nameEl.textContent = emp.name;
+            if (curpEl) curpEl.textContent = maskCurpFirst10(emp.curp);
+            if (badgeEl) {
+                badgeEl.textContent = 'Mostrando últimos ' + ownLogs.length + ' de máx. 10';
+            }
+
+            if (tbody) {
+                if (ownLogs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No tienes registros de ingreso o salida todavía.</td></tr>';
+                } else {
+                    tbody.innerHTML = ownLogs.map(function(log) {
+                        var isEntry = log.type === 'ENTRADA';
+                        var badgeClass = isEntry
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-100 text-amber-800 border-amber-200';
+                        var label = isEntry ? 'Ingreso' : 'Salida';
+                        var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                        return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                            '<td class="py-3 px-4 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
+                            '<td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
+                            '<td class="py-3 px-4 whitespace-nowrap">' +
+                                '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ' + badgeClass + '">' + label + '</span>' +
+                            '</td>' +
+                            '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(emp.name) + '</td>' +
+                            '<td class="py-3 px-4 font-mono text-xs whitespace-nowrap">' +
+                                '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline font-sans font-semibold">' +
+                                    escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) +
+                                '</a>' +
+                            '</td>' +
+                        '</tr>';
+                    }).join('');
+                }
+            }
+
+            if (resultsBox) resultsBox.classList.remove('hidden');
+        }
+
+        function switchAdminTab(tabName) {
+            var tabs = ['employees', 'reports', 'admins'];
+            tabs.forEach(function(t) {
+                var section = document.getElementById('admin-tab-' + t);
+                var btn = document.getElementById('tab-btn-' + t);
+                var isActive = t === tabName;
+
+                if (section) section.classList.toggle('hidden', !isActive);
+                if (btn) {
+                    btn.className = isActive
+                        ? 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-xs transition-all'
+                        : 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
+                }
+            });
+
+            if (tabName === 'employees') renderAdminEmployeesTable();
+            if (tabName === 'reports') {
+                populateEmployeeDropdowns();
+                renderReportsTable();
+            }
+            if (tabName === 'admins') {
+                renderAdminUsersTable();
+                renderSupabaseConfigUI();
+            }
+        }
+
+        function handleAddEmployee(e) {
+            e.preventDefault();
+
+            var name = document.getElementById('emp-input-name').value.trim();
+            var curp = document.getElementById('emp-input-curp').value.trim().toUpperCase();
+            var phone = document.getElementById('emp-input-phone').value.trim();
+            var nss = document.getElementById('emp-input-nss').value.trim();
+
+            if (!name) {
+                showToast('Ingresa el nombre completo del colaborador.', 'error');
+                return;
+            }
+            if (!/^[A-Z0-9]{18}$/.test(curp)) {
+                showToast('La CURP debe tener exactamente 18 caracteres alfanuméricos.', 'error');
+                return;
+            }
+            if (!/^[0-9]{11}$/.test(nss)) {
+                showToast('El NSS debe contener exactamente 11 dígitos numéricos.', 'error');
+                return;
+            }
+            if (phone.length < 7) {
+                showToast('Ingresa un número de teléfono válido.', 'error');
+                return;
+            }
+
+            var duplicate = state.employees.some(function(emp) { return emp.curp.toUpperCase() === curp; });
+            if (duplicate) {
+                showToast('Ya existe un colaborador registrado con esa CURP.', 'error');
+                return;
+            }
+
+            var randomCode = generateRandomAccessCode();
+            var newEmp = {
+                id: 'EMP-' + Date.now(),
+                name: name,
+                curp: curp,
+                phone: phone,
+                nss: nss,
+                accessCode: randomCode,
+                active: true,
+                createdAt: new Date().toISOString().slice(0, 10)
+            };
+
+            state.employees.unshift(newEmp);
+            saveEmployees();
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('colaboradores', 'POST', {
+                    id: newEmp.id,
+                    name: newEmp.name,
+                    curp: newEmp.curp,
+                    phone: newEmp.phone,
+                    nss: newEmp.nss,
+                    access_code: newEmp.accessCode,
+                    active: newEmp.active,
+                    created_at: newEmp.createdAt
+                }).catch(function(err) {
+                    console.warn('Error al sincronizar empleado:', err);
+                });
+            }
+
+            document.getElementById('form-add-employee').reset();
+            showToast('Alta completa para "' + name + '" (Código: ' + randomCode + '). Enviando por WhatsApp...', 'info');
+            sendWhatsAppAccessCode(newEmp);
+        }
+
+        function toggleEmployeeStatus(empId) {
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+            if (!emp) return;
+
+            emp.active = !emp.active;
+            saveEmployees();
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(emp.id), 'PATCH', {
+                    active: emp.active
+                }).catch(function(err) {
+                    console.warn('Error al actualizar estado en Supabase:', err);
+                });
+            }
+
+            showToast('Estado de ' + emp.name + ' cambiado a ' + (emp.active ? 'Activo' : 'Inactivo') + '.', 'info');
+        }
+
+        function confirmDeleteEmployee(empId) {
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador en Administrar datos para eliminar colaboradores.', 'error');
+                return;
+            }
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+            if (!emp) return;
+
+            openConfirmModal(
+                'Eliminar colaborador',
+                '¿Deseas eliminar a ' + emp.name + ' (CURP: ' + emp.curp + ') del padrón de colaboradores?',
+                function() {
+                    markEmployeeDeleted(empId);
+                    state.employees = state.employees.filter(function(e) { return e.id !== empId; });
+                    if (state.selectedEmployee && state.selectedEmployee.id === empId) {
+                        clearSelectedEmployee();
+                    }
+                    saveEmployees();
+                    renderAdminEmployeesTable();
+                    populateEmployeeDropdowns();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'DELETE').then(function() {
+                            state.deletedEmployeeIds = state.deletedEmployeeIds.filter(function(id) { return id !== empId; });
+                            saveDeletedTombstones();
+                            showToast('Colaborador eliminado de la base de datos y del padrón.', 'success');
+                        }).catch(function(err) {
+                            console.warn('Error al eliminar empleado en Supabase:', err);
+                            showToast('SQL en colaboradores rechazó el borrado: ' + (err && err.message ? err.message : 'Verifica políticas o restricciones en Supabase'), 'error');
+                        });
+                    }
+
+                    showToast('Colaborador eliminado.', 'info');
+                }
+            );
+        }
+
+
+        function sendWhatsAppById(empId) {
+            var emp = state.employees.find(function(e) { return e.id === empId; });
+            if (!emp) return;
+            var hadCode = Boolean(emp.accessCode);
+            ensureEmployeeAccessCode(emp);
+            if (!hadCode) {
+                renderAdminEmployeesTable();
+            }
+            sendWhatsAppAccessCode(emp);
+        }
+
+        function renderAdminEmployeesTable() {
+            var tbody = document.getElementById('admin-employees-tbody');
+            var badge = document.getElementById('employees-total-badge');
+
+            if (badge) {
+                badge.textContent = state.employees.length + ' ' + (state.employees.length === 1 ? 'colaborador' : 'colaboradores');
+            }
+
+            if (!tbody) return;
+
+            if (state.employees.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No hay colaboradores dados de alta. Utiliza el formulario superior para agregar uno.</td></tr>';
+                return;
+            }
+
+            var htmlRows = state.employees.map(function(emp) {
+                var statusBadge = emp.active
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Activo</span>'
+                    : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">Inactivo</span>';
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(emp.name) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.curp) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.phone) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-700">' + escapeHTML(emp.nss) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">' +
+                        '<span>' + escapeHTML(emp.accessCode || '------') + '</span> ' +
+                        '<button type="button" onclick="sendWhatsAppById(\'' + escapeHTML(emp.id) + '\')" class="ml-1 text-[11px] font-sans font-semibold text-emerald-700 hover:underline">WhatsApp</button>' +
+                    '</td>' +
+                    '<td class="py-3 px-4">' + statusBadge + '</td>' +
+                    '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">' +
+                        '<button type="button" onclick="toggleEmployeeStatus(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">' +
+                            (emp.active ? 'Desactivar' : 'Activar') +
+                        '</button>' +
+                        '<button type="button" onclick="confirmDeleteEmployee(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">' +
+                            'Eliminar' +
+                        '</button>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function getFilteredLogs() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var empEl = document.getElementById('filter-employee-select');
+            var fromDate = fromEl ? fromEl.value : '';
+            var toDate = toEl ? toEl.value : '';
+            var empId = empEl ? empEl.value : '';
+
+            return state.logs.filter(function(log) {
+                if (fromDate && log.date < fromDate) return false;
+                if (toDate && log.date > toDate) return false;
+                if (empId && log.employeeId !== empId) return false;
+                return true;
+            });
+        }
+
+        function clearReportFilters() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var empEl = document.getElementById('filter-employee-select');
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            if (empEl) empEl.value = '';
+            renderReportsTable();
+        }
+
+        function renderReportsTable() {
+            var tbody = document.getElementById('admin-reports-tbody');
+            if (!tbody) return;
+
+            var filtered = getFilteredLogs();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No se encontraron registros que coincidan con los filtros seleccionados.</td></tr>';
+                return;
+            }
+
+            var htmlRows = filtered.map(function(log) {
+                var isEntry = log.type === 'ENTRADA';
+                var badgeClass = isEntry
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-800';
+                var label = isEntry ? 'Ingreso' : 'Salida';
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
+                    '<td class="py-3 px-3.5 whitespace-nowrap">' +
+                        '<span class="inline-flex px-2 py-0.5 rounded-full text-xs font-bold ' + badgeClass + '">' + label + '</span>' +
+                    '</td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.curp) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.nss) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.phone || '--') + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' +
+                        '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline">' +
+                            escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) +
+                        '</a>' +
+                    '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+        function downloadAttendanceCSV() {
+            var filtered = getFilteredLogs();
+            if (filtered.length === 0) {
+                showToast('No hay registros para exportar con los filtros actuales.', 'error');
+                return;
+            }
+
+            var headers = [
+                'ID Registro',
+                'Fecha',
+                'Hora',
+                'Tipo de Movimiento',
+                'Nombre Completo',
+                'CURP',
+                'NSS',
+                'Telefono',
+                'Latitud',
+                'Longitud',
+                'Precision (m)',
+                'Enlace Google Maps'
+            ];
+
+            var escapeCSV = function(val) {
+                var str = String(val !== null && val !== undefined ? val : '');
+                return '"' + str.replace(/"/g, '""') + '"';
+            };
+
+            var dataLines = filtered.map(function(log) {
+                var mov = log.type === 'ENTRADA' ? 'Ingreso' : 'Salida';
+                var mapsUrl = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+                return [
+                    log.id,
+                    log.date,
+                    log.time,
+                    mov,
+                    log.employeeName,
+                    log.curp,
+                    log.nss,
+                    log.phone || '',
+                    log.lat,
+                    log.lng,
+                    log.accuracy !== undefined ? log.accuracy : '',
+                    mapsUrl
+                ].map(escapeCSV).join(',');
+            });
+
+            var lines = [headers.map(escapeCSV).join(',')].concat(dataLines);
+            var csvContent = '\ufeff' + lines.join('\n');
+            var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+
+            var today = new Date().toISOString().slice(0, 10);
+            var filename = 'SIKAT control de asistencia - Reporte ' + today + '.csv';
+
+            var link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Reporte "' + filename + '" descargado.', 'success');
+        }
+
+        function handleAddAdminUser(e) {
+            e.preventDefault();
+
+            var fullName = document.getElementById('adm-input-fullname').value.trim();
+            var username = document.getElementById('adm-input-username').value.trim();
+            var password = document.getElementById('adm-input-password').value;
+
+            if (!fullName || !username || !password) {
+                showToast('Completa todos los campos del usuario administrador.', 'error');
+                return;
+            }
+            if (/\s/.test(username)) {
+                showToast('El nombre de usuario no debe contener espacios.', 'error');
+                return;
+            }
+            if (password.length < 6) {
+                showToast('La contraseña debe tener al menos 6 caracteres.', 'error');
+                return;
+            }
+
+            var existingAdmin = null;
+            for (var i = 0; i < state.admins.length; i++) {
+                if (state.admins[i].username.toLowerCase() === username.toLowerCase()) {
+                    existingAdmin = state.admins[i];
+                    break;
+                }
+            }
+
+            var adminRecord = {
+                id: existingAdmin ? existingAdmin.id : ('ADM-' + Date.now()),
+                fullName: fullName,
+                username: username,
+                password: password,
+                role: 'Administrador',
+                createdAt: existingAdmin && existingAdmin.createdAt ? existingAdmin.createdAt : new Date().toISOString().slice(0, 10)
+            };
+
+            if (existingAdmin) {
+                existingAdmin.fullName = adminRecord.fullName;
+                existingAdmin.password = adminRecord.password;
+            } else {
+                state.admins.push(adminRecord);
+            }
+            state.deletedAdminIds = (state.deletedAdminIds || []).filter(function(item) {
+                return item !== adminRecord.id && item !== username.toLowerCase();
+            });
+            saveDeletedTombstones();
+            saveAdmins();
+            renderAdminUsersTable();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('usuarios_admin?on_conflict=username', 'POST', {
+                    id: adminRecord.id,
+                    full_name: adminRecord.fullName,
+                    username: adminRecord.username,
+                    password: adminRecord.password,
+                    role: adminRecord.role,
+                    created_at: adminRecord.createdAt
+                }, { 'Prefer': 'resolution=merge-duplicates,return=representation' }).then(function() {
+                    showToast('Credenciales de "' + username + '" guardadas en SQL (Supabase).', 'success');
+                }).catch(function(err) {
+                    console.error('Error al guardar admin en Supabase:', err);
+                    showToast('Guardado local, pero SQL rechazó guardar el admin: ' + (err && err.message ? err.message : 'Error desconocido'), 'error');
+                });
+            } else {
+                showToast('Usuario administrador "' + username + '" guardado localmente.', 'success');
+            }
+
+            document.getElementById('form-add-admin').reset();
+        }
+
+        function confirmDeleteAdminUser(adminId) {
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador en Administrar datos para eliminar administradores.', 'error');
+                return;
+            }
+            if (state.admins.length <= 1) {
+                showToast('Debe existir al menos un usuario administrador activo.', 'error');
+                return;
+            }
+
+            var target = null;
+            for (var i = 0; i < state.admins.length; i++) {
+                if (state.admins[i].id === adminId) {
+                    target = state.admins[i];
+                    break;
+                }
+            }
+            if (!target) return;
+
+            openConfirmModal(
+                'Eliminar usuario administrador',
+                '¿Deseas eliminar el acceso administrativo de "' + target.username + '"?',
+                function() {
+                    markAdminDeleted(target);
+                    state.admins = state.admins.filter(function(a) { return a.id !== adminId; });
+                    saveAdmins();
+                    renderAdminUsersTable();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(adminId), 'DELETE').then(function() {
+                            var uKey = String(target.username || '').toLowerCase();
+                            state.deletedAdminIds = state.deletedAdminIds.filter(function(item) {
+                                return item !== adminId && item !== uKey;
+                            });
+                            saveDeletedTombstones();
+                        }).catch(function(err) {
+                            console.warn('Error al eliminar admin en Supabase:', err);
+                            showToast('Eliminado local; reintentando borrar en nube: ' + err.message, 'error');
+                        });
+                    }
+
+                    showToast('Usuario administrador eliminado.', 'info');
+                }
+            );
+        }
+
+        function renderAdminUsersTable() {
+            var tbody = document.getElementById('admin-users-tbody');
+            if (!tbody) return;
+
+            var htmlRows = state.admins.map(function(adm) {
+                var canDelete = state.admins.length > 1;
+                var actionHtml = canDelete
+                    ? '<button type="button" onclick="confirmDeleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors">Eliminar</button>'
+                    : '<span class="text-xs text-slate-400">Cuenta principal</span>';
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(adm.fullName) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-indigo-700 font-semibold">' + escapeHTML(adm.username) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs text-slate-500">' + escapeHTML(adm.createdAt || '--') + '</td>' +
+                    '<td class="py-3 px-4 text-right">' + actionHtml + '</td>' +
+                '</tr>';
+            });
+
+            tbody.innerHTML = htmlRows.join('');
+        }
+
+
+        function renderWhatsAppWebhookUI() {
+            var urlInput = document.getElementById('wa-webhook-url-input');
+            var tokenInput = document.getElementById('wa-webhook-token-input');
+            var badge = document.getElementById('wa-webhook-status-badge');
+            var feedback = document.getElementById('wa-webhook-feedback');
+
+            if (urlInput) urlInput.value = state.whatsappWebhookUrl || '';
+            if (tokenInput) tokenInput.value = state.whatsappWebhookToken || '';
+
+            if (state.whatsappWebhookUrl && state.whatsappWebhookUrl.trim()) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    badge.textContent = '● Envío Automático Activo';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Envío automático configurado hacia: ' + state.whatsappWebhookUrl.trim();
+                }
+            } else {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+                    badge.textContent = '○ Respaldo wa.me (manual)';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sin webhook configurado: al dar de alta se abrirá WhatsApp con el mensaje listo para enviar.';
+                }
+            }
+        }
+
+        function saveWhatsAppWebhookConfig() {
+            var urlInput = document.getElementById('wa-webhook-url-input');
+            var tokenInput = document.getElementById('wa-webhook-token-input');
+            var url = urlInput ? urlInput.value.trim() : '';
+            var token = tokenInput ? tokenInput.value.trim() : '';
+
+            if (url && url.indexOf('https://') !== 0 && url.indexOf('http://') !== 0) {
+                showToast('La URL del webhook debe comenzar con https:// o http://', 'error');
+                return;
+            }
+
+            state.whatsappWebhookUrl = url;
+            state.whatsappWebhookToken = token;
+            localStorage.setItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_URL, url);
+            localStorage.setItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_TOKEN, token);
+
+            renderWhatsAppWebhookUI();
+            showToast(url ? 'Configuración de envío automático de WhatsApp guardada.' : 'Webhook de WhatsApp desactivado.', 'success');
+        }
+
+        function clearWhatsAppWebhookConfig() {
+            state.whatsappWebhookUrl = '';
+            state.whatsappWebhookToken = '';
+            localStorage.removeItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_URL);
+            localStorage.removeItem(STORAGE_KEYS.WHATSAPP_WEBHOOK_TOKEN);
+            renderWhatsAppWebhookUI();
+            showToast('Se usará el enlace wa.me como método de envío.', 'info');
+        }
+
+        function testWhatsAppWebhook() {
+            if (!state.whatsappWebhookUrl || !state.whatsappWebhookUrl.trim()) {
+                showToast('Primero guarda una URL de Webhook para probar el envío automático.', 'error');
+                return;
+            }
+            var sampleEmp = state.employees[0] || {
+                id: 'EMP-TEST',
+                name: 'Colaborador Prueba',
+                curp: 'TEST900101HDFRNN01',
+                nss: '12345678901',
+                phone: '3310000000',
+                accessCode: '123456'
+            };
+            sendWhatsAppAccessCode(sampleEmp, { openFallback: false });
+        }
+
+        function renderSupabaseConfigUI() {
+            var urlInput = document.getElementById('supabase-url-input');
+            var keyInput = document.getElementById('supabase-key-input');
+            var badge = document.getElementById('cloud-sync-status-badge');
+            var feedback = document.getElementById('cloud-sync-feedback');
+            var miniIndicator = document.getElementById('cloud-mini-indicator');
+            renderWhatsAppWebhookUI();
+
+            if (urlInput) urlInput.value = state.supabaseUrl || '';
+            if (keyInput) keyInput.value = state.supabaseKey || '';
+
+            if (!isSupabaseConfigured()) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700';
+                    badge.textContent = '● Modo Local';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sin conexión configurada: los datos se guardan localmente en este navegador.';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Modo local';
+            } else if (state.syncing) {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+                    badge.textContent = '↻ Sincronizando...';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Sincronizando...';
+            } else {
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    badge.textContent = '● Conectado a Supabase';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Sincronización activa con Supabase en la nube.';
+                }
+                if (miniIndicator) miniIndicator.textContent = 'Nube conectada';
+            }
+        }
+
+        function saveSupabaseConfig() {
+            var urlInput = document.getElementById('supabase-url-input');
+            var keyInput = document.getElementById('supabase-key-input');
+            var url = normalizeSupabaseUrl(urlInput ? urlInput.value : '');
+            var key = keyInput ? keyInput.value.trim() : '';
+
+            if (!url || !key) {
+                showToast('Ingresa tanto la Project URL como la Anon Public Key de Supabase.', 'error');
+                return;
+            }
+
+            if (url.indexOf('https://') !== 0) {
+                showToast('La Project URL debe comenzar con https://', 'error');
+                return;
+            }
+
+            state.supabaseUrl = url;
+            state.supabaseKey = key;
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, url);
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, key);
+
+            renderSupabaseConfigUI();
+            syncWithSupabase(true);
+        }
+
+        function clearSupabaseConfig() {
+            state.supabaseUrl = '';
+            state.supabaseKey = '';
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL);
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
+            renderSupabaseConfigUI();
+            showToast('Modo local activado.', 'info');
+        }
+
+        function supabaseRequest(path, method, bodyObj, extraHeaders) {
+            var upperMethod = String(method || 'GET').toUpperCase();
+            var lowerPath = String(path || '').toLowerCase();
+
+            if (upperMethod === 'DELETE') {
+                if (lowerPath.indexOf('registros_asistencia') === 0) {
+                    if (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true) {
+                        return Promise.reject(new Error('Bloqueado: se requiere sesión root en Ver DB para eliminar registros de asistencia.'));
+                    }
+                } else if (!state.currentAdmin && (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true)) {
+                    return Promise.reject(new Error('Bloqueado: debes iniciar sesión como administrador en Administrar datos para borrar datos en SQL.'));
+                }
+            }
+
+            var endpoint = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/' + path;
+            var headers = {
+                'apikey': state.supabaseKey,
+                'Authorization': 'Bearer ' + state.supabaseKey,
+                'Content-Type': 'application/json'
+            };
+
+            if (state.currentAdmin && state.currentAdmin.username && state.currentAdmin.password) {
+                headers['x-sikat-admin-user'] = state.currentAdmin.username;
+                headers['x-sikat-admin-pass'] = state.currentAdmin.password;
+            }
+
+            if (typeof dbAuthenticated !== 'undefined' && dbAuthenticated === true) {
+                headers['x-sikat-root'] = DB_ROOT_USER + ':' + DB_ROOT_PASS;
+            }
+
+            if (extraHeaders) {
+                Object.keys(extraHeaders).forEach(function(k) {
+                    headers[k] = extraHeaders[k];
+                });
+            }
+
+            var opts = {
+                method: method || 'GET',
+                headers: headers
+            };
+
+            if (bodyObj !== undefined && bodyObj !== null) {
+                opts.body = JSON.stringify(bodyObj);
+            }
+
+            return fetch(endpoint, opts).then(function(res) {
+                if (!res.ok) {
+                    return res.text().then(function(txt) {
+                        throw new Error('HTTP ' + res.status + ': ' + txt);
+                    });
+                }
+                if (res.status === 204) return null;
+                return res.text().then(function(txt) {
+                    return txt ? JSON.parse(txt) : null;
+                });
+            });
+        }
+
+        function syncWithSupabase(showMessages) {
+            if (!isSupabaseConfigured()) {
+                if (showMessages) showToast('Configura primero tu URL y Anon Key de Supabase.', 'error');
+                return;
+            }
+
+            state.syncing = true;
+            renderSupabaseConfigUI();
+
+            var feedback = document.getElementById('cloud-sync-feedback');
+
+            var pendingEmpDeletes = state.currentAdmin ? (state.deletedEmployeeIds || []).slice() : [];
+            var pendingAdmDeletes = state.currentAdmin ? (state.deletedAdminIds || []).slice() : [];
+
+            var deleteEmpPromises = pendingEmpDeletes.map(function(delId) {
+                return supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(delId), 'DELETE').catch(function() { return null; });
+            });
+            var deleteAdmPromises = pendingAdmDeletes.map(function(delKey) {
+                return supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(delKey), 'DELETE').catch(function() { return null; });
+            });
+
+            Promise.all(deleteEmpPromises.concat(deleteAdmPromises)).then(function() {
+                return Promise.all([
+                    supabaseRequest('colaboradores?select=*', 'GET'),
+                    supabaseRequest('usuarios_admin?select=*', 'GET'),
+                    supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
+                ]);
+            }).then(function(results) {
+                var remoteEmployees = Array.isArray(results[0]) ? results[0] : [];
+                var remoteAdmins = Array.isArray(results[1]) ? results[1] : [];
+                var remoteLogs = Array.isArray(results[2]) ? results[2] : [];
+
+                var localEmpById = {};
+                state.employees.forEach(function(le) { localEmpById[le.id] = le; });
+
+                var empMap = {};
+                remoteEmployees.forEach(function(r) {
+                    if (state.deletedEmployeeIds.indexOf(r.id) !== -1) return;
+                    var localMatch = localEmpById[r.id];
+                    var resolvedCode = (r.access_code && String(r.access_code).trim())
+                        ? String(r.access_code).trim()
+                        : (localMatch && localMatch.accessCode ? String(localMatch.accessCode).trim() : generateRandomAccessCode());
+                    empMap[r.id] = {
+                        id: r.id,
+                        name: r.name,
+                        curp: r.curp,
+                        phone: r.phone || '',
+                        nss: r.nss,
+                        accessCode: resolvedCode,
+                        active: r.active !== false,
+                        createdAt: r.created_at || ''
+                    };
+                });
+                state.employees = Object.keys(empMap).map(function(k) { return empMap[k]; });
+                saveEmployees();
+
+                var admMap = {};
+                remoteAdmins.forEach(function(r) {
+                    var uKey = String(r.username || '').toLowerCase();
+                    if (!uKey) return;
+                    if (state.deletedAdminIds.indexOf(r.id) !== -1 || state.deletedAdminIds.indexOf(uKey) !== -1) {
+                        return;
+                    }
+                    admMap[uKey] = {
+                        id: r.id,
+                        fullName: r.full_name,
+                        username: r.username,
+                        password: r.password,
+                        role: r.role || 'Administrador',
+                        createdAt: r.created_at || ''
+                    };
+                });
+                var syncedAdmins = Object.keys(admMap).map(function(k) { return admMap[k]; });
+                if (syncedAdmins.length > 0) {
+                    state.admins = syncedAdmins;
+                    saveAdmins();
+                } else if (remoteAdmins.length === 0 && state.currentAdmin) {
+                    state.admins = state.admins.filter(function(a) {
+                        return state.deletedAdminIds.indexOf(a.id) === -1 &&
+                               state.deletedAdminIds.indexOf(String(a.username || '').toLowerCase()) === -1;
+                    });
+                    saveAdmins();
+                }
+
+                var logMap = {};
+                remoteLogs.forEach(function(r) {
+                    logMap[r.id] = {
+                        id: r.id,
+                        date: r.date,
+                        time: r.time,
+                        type: r.type,
+                        employeeId: r.employee_id || '',
+                        employeeName: r.employee_name,
+                        curp: r.curp,
+                        nss: r.nss,
+                        phone: r.phone || '',
+                        lat: r.lat,
+                        lng: r.lng,
+                        accuracy: r.accuracy || 0,
+                        mapsUrl: r.maps_url || ''
+                    };
+                });
+                state.logs.forEach(function(localLog) {
+                    if (!logMap[localLog.id]) {
+                        logMap[localLog.id] = localLog;
+                    }
+                });
+                state.logs = Object.keys(logMap).map(function(k) { return logMap[k]; }).sort(function(a, b) {
+                    var dtA = (a.date || '') + ' ' + (a.time || '');
+                    var dtB = (b.date || '') + ' ' + (b.time || '');
+                    return dtB.localeCompare(dtA);
+                });
+                saveLogs();
+
+                var empPayload = state.employees.map(function(c) {
+                    if (!c.accessCode) {
+                        c.accessCode = generateRandomAccessCode();
+                    }
+                    return {
+                        id: c.id,
+                        name: c.name,
+                        curp: c.curp,
+                        phone: c.phone || '',
+                        nss: c.nss,
+                        access_code: c.accessCode,
+                        active: c.active !== false,
+                        created_at: c.createdAt || ''
+                    };
+                });
+
+                var admPayload = state.admins.map(function(a) {
+                    return {
+                        id: a.id,
+                        full_name: a.fullName,
+                        username: a.username,
+                        password: a.password,
+                        role: a.role || 'Administrador',
+                        created_at: a.createdAt || ''
+                    };
+                });
+
+                var logPayload = state.logs.map(function(l) {
+                    return {
+                        id: l.id,
+                        date: l.date,
+                        time: l.time,
+                        type: l.type,
+                        employee_id: l.employeeId || '',
+                        employee_name: l.employeeName,
+                        curp: l.curp,
+                        nss: l.nss,
+                        phone: l.phone || '',
+                        lat: l.lat,
+                        lng: l.lng,
+                        accuracy: l.accuracy || 0,
+                        maps_url: l.mapsUrl || ''
+                    };
+                });
+
+                var upsertHeader = { 'Prefer': 'resolution=merge-duplicates' };
+                var insertOnlyHeader = { 'Prefer': 'resolution=ignore-duplicates' };
+                var remoteLogIds = {};
+                remoteLogs.forEach(function(r) { if (r && r.id) remoteLogIds[r.id] = true; });
+                var newLogsOnlyPayload = logPayload.filter(function(l) { return !remoteLogIds[l.id]; });
+
+                var filteredAdmPayload = admPayload.filter(function(a) {
+                    return state.deletedAdminIds.indexOf(a.id) === -1 &&
+                           state.deletedAdminIds.indexOf(String(a.username || '').toLowerCase()) === -1;
+                });
+                state.deletedEmployeeIds = [];
+                state.deletedAdminIds = [];
+                saveDeletedTombstones();
+
+                return Promise.all([
+                    (state.currentAdmin && empPayload.length) ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
+                    (state.currentAdmin && filteredAdmPayload.length) ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', filteredAdmPayload, upsertHeader) : Promise.resolve(),
+                    newLogsOnlyPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', newLogsOnlyPayload, insertOnlyHeader) : Promise.resolve()
+                ]);
+            }).then(function() {
+                populateEmployeeDropdowns();
+                renderRecentLogs();
+                if (state.authenticatedRecordEmployeeId) {
+                    var authEmp = state.employees.find(function(e) { return e.id === state.authenticatedRecordEmployeeId; });
+                    if (authEmp) {
+                        renderAuthenticatedEmployeeRecords(authEmp);
+                    } else {
+                        logoutMyRecordsSession(true);
+                    }
+                }
+                if (state.currentAdmin) {
+                    renderAdminEmployeesTable();
+                    renderReportsTable();
+                    renderAdminUsersTable();
+                }
+
+                state.syncing = false;
+                renderSupabaseConfigUI();
+
+                if (feedback) {
+                    feedback.textContent = 'Sincronización completada con éxito a las ' + new Date().toLocaleTimeString('es-MX') + '.';
+                }
+                if (showMessages) {
+                    showToast('Datos sincronizados con Supabase correctamente.', 'success');
+                }
+            }).catch(function(err) {
+                state.syncing = false;
+                var badge = document.getElementById('cloud-sync-status-badge');
+                if (badge) {
+                    badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-rose-100 text-rose-800';
+                    badge.textContent = '⚠ Error de Conexión';
+                }
+                if (feedback) {
+                    feedback.textContent = 'Error al conectar con Supabase: ' + err.message;
+                }
+                if (showMessages) {
+                    showToast('No se pudo conectar con Supabase: ' + err.message, 'error');
+                }
+            });
+        }
+
+        function openConfirmModal(title, message, onAccept) {
+            state.pendingConfirmCallback = onAccept;
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+
+            var acceptBtn = document.getElementById('confirm-modal-accept');
+            acceptBtn.onclick = function() {
+                var cb = state.pendingConfirmCallback;
+                closeConfirmModal();
+                if (typeof cb === 'function') cb();
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            state.pendingConfirmCallback = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function showToast(message, type) {
+            var toastType = type || 'info';
+            var container = document.getElementById('toast-container');
+            if (!container) return;
+
+            var styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+
+            var toast = document.createElement('div');
+            toast.className = 'pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg animate-fade-in ' + (styles[toastType] || styles.info);
+            toast.textContent = message;
+
+            container.appendChild(toast);
+
+            setTimeout(function() {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-4px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(function() { toast.remove(); }, 220);
+            }, 3400);
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+
+    <div id="db-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
+            <button type="button" onclick="closeDbLoginModal()" aria-label="Cerrar ventana"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8 4s8-1.79 8-4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                </svg>
+            </div>
+
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">Acceso a Base de Datos (Ver DB)</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                Inicia sesión con las credenciales de base de datos para ver, editar o eliminar registros de asistencia en SQL.
+            </p>
+
+            <form id="form-db-login" onsubmit="handleDbLogin(event)" class="mt-5 space-y-4">
+                <div>
+                    <label for="db-login-username" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Usuario DB
+                    </label>
+                    <input type="text" id="db-login-username" required autocomplete="username"
+                        placeholder="Ingresa el usuario DB"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div>
+                    <label for="db-login-password" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Contraseña DB
+                    </label>
+                    <input type="password" id="db-login-password" required autocomplete="current-password"
+                        placeholder="Ingresa la contraseña DB"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <p id="db-login-error-msg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                    Usuario o contraseña de base de datos incorrectos.
+                </p>
+
+                <div class="pt-1 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeDbLoginModal()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                        Entrar a Ver DB
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="db-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-7xl w-full p-5 sm:p-7 my-auto max-h-[92vh] flex flex-col animate-fade-in">
+            <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 shrink-0">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                        ● Sesión SQL Activa (root)
+                    </span>
+                    <h3 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1.5">
+                        Editor Completo de Registros de Asistencia (SQL)
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                        Modifica cualquier campo de los registros, guarda cambios en Supabase/Local o elimina filas directamente en SQL.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="syncWithSupabase(true)"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors">
+                        Recargar / Sincronizar
+                    </button>
+                    <button type="button" onclick="closeDbEditorModal()"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
+                        Cerrar DB
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shrink-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Consola SQL Directa (SELECT / INSERT / UPDATE / DELETE en registros_asistencia)
+                    </span>
+                    <span id="db-records-count" class="text-xs font-semibold text-slate-600">0 registros</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="sql-quick-command"
+                        placeholder="Ej. DELETE FROM registros_asistencia WHERE id = 'REG-...'; o UPDATE registros_asistencia SET type = 'SALIDA' WHERE id = 'REG-...';"
+                        class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                    <button type="button" onclick="executeQuickSqlCommand()"
+                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap transition-colors">
+                        Ejecutar SQL
+                    </button>
+                </div>
+                <p id="sql-command-feedback" class="text-xs text-slate-500 font-mono">
+                    Listo para editar en tabla o ejecutar sentencia SQL sobre registros_asistencia.
+                </p>
+            </div>
+
+            <div class="mt-4 overflow-auto border border-slate-200 rounded-xl flex-1">
+                <table class="w-full text-left border-collapse min-w-[1050px]">
+                    <thead class="sticky top-0 z-10">
+                        <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">
+                            <th class="py-3 px-3">ID</th>
+                            <th class="py-3 px-3">Fecha</th>
+                            <th class="py-3 px-3">Hora</th>
+                            <th class="py-3 px-3">Tipo</th>
+                            <th class="py-3 px-3">Colaborador</th>
+                            <th class="py-3 px-3">CURP</th>
+                            <th class="py-3 px-3">NSS</th>
+                            <th class="py-3 px-3">Latitud</th>
+                            <th class="py-3 px-3">Longitud</th>
+                            <th class="py-3 px-3 text-right">Acciones SQL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="db-editor-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var DB_ROOT_USER = 'root';
+        var DB_ROOT_PASS = 'Smalfdlmi1991';
+        var dbAuthenticated = false;
+
+        function openDbLoginModal() {
+            if (dbAuthenticated) {
+                openDbEditorModal();
+                return;
+            }
+            var modal = document.getElementById('db-login-modal');
+            var form = document.getElementById('form-db-login');
+            var err = document.getElementById('db-login-error-msg');
+            if (form) form.reset();
+            if (err) err.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                setTimeout(function() {
+                    var u = document.getElementById('db-login-username');
+                    if (u) u.focus();
+                }, 50);
+            }
+        }
+
+        function closeDbLoginModal() {
+            var modal = document.getElementById('db-login-modal');
+            var err = document.getElementById('db-login-error-msg');
+            if (err) err.classList.add('hidden');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleDbLogin(e) {
+            e.preventDefault();
+            var user = (document.getElementById('db-login-username').value || '').trim();
+            var pass = document.getElementById('db-login-password').value || '';
+            var err = document.getElementById('db-login-error-msg');
+
+            if (user === DB_ROOT_USER && pass === DB_ROOT_PASS) {
+                dbAuthenticated = true;
+                closeDbLoginModal();
+                openDbEditorModal();
+                showToast('Acceso concedido a la base de datos (root).', 'success');
+            } else {
+                if (err) err.classList.remove('hidden');
+                showToast('Credenciales de base de datos incorrectas.', 'error');
+            }
+        }
+
+        function openDbEditorModal() {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var modal = document.getElementById('db-editor-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                renderDbEditorTable();
+            }
+        }
+
+        function closeDbEditorModal() {
+            dbAuthenticated = false;
+            var modal = document.getElementById('db-editor-modal');
+            if (modal) modal.classList.add('hidden');
+            showToast('Sesión root de base de datos cerrada.', 'info');
+        }
+
+        function renderDbEditorTable() {
+            var tbody = document.getElementById('db-editor-tbody');
+            var countEl = document.getElementById('db-records-count');
+            if (countEl) {
+                countEl.textContent = state.logs.length + ' ' + (state.logs.length === 1 ? 'registro' : 'registros');
+            }
+            if (!tbody) return;
+
+            if (!state.logs || state.logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400">No hay registros de asistencia en la base de datos.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = state.logs.map(function(log, idx) {
+                var rowId = 'db-row-' + idx;
+                return '<tr id="' + rowId + '" class="hover:bg-slate-50">' +
+                    '<td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + escapeHTML(log.id) + '</td>' +
+                    '<td class="py-2.5 px-3"><input type="date" data-field="date" value="' + escapeHTML(log.date || '') + '" class="w-32 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="time" value="' + escapeHTML(log.time || '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3">' +
+                        '<select data-field="type" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-bold">' +
+                            '<option value="ENTRADA"' + (log.type === 'ENTRADA' ? ' selected' : '') + '>ENTRADA</option>' +
+                            '<option value="SALIDA"' + (log.type === 'SALIDA' ? ' selected' : '') + '>SALIDA</option>' +
+                        '</select>' +
+                    '</td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="employeeName" value="' + escapeHTML(log.employeeName || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-semibold"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="curp" value="' + escapeHTML(log.curp || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono uppercase"></td>' +
+                    '<td class="py-2.5 px-3"><input type="text" data-field="nss" value="' + escapeHTML(log.nss || '') + '" class="w-28 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lat" value="' + escapeHTML(log.lat !== undefined && log.lat !== null ? log.lat : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lng" value="' + escapeHTML(log.lng !== undefined && log.lng !== null ? log.lng : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    '<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">' +
+                        '<button type="button" onclick="saveDbRowEdit(\'' + escapeHTML(log.id) + '\', \'' + rowId + '\')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
+                        '<button type="button" onclick="deleteDbRowRecord(\'' + escapeHTML(log.id) + '\')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function saveDbRowEdit(recordId, rowElementId) {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var rowEl = document.getElementById(rowElementId);
+            if (!rowEl) return;
+
+            var getVal = function(field) {
+                var el = rowEl.querySelector('[data-field="' + field + '"]');
+                return el ? el.value : '';
+            };
+
+            var idx = state.logs.findIndex(function(r) { return r.id === recordId; });
+            if (idx === -1) return;
+
+            var latVal = parseFloat(getVal('lat'));
+            var lngVal = parseFloat(getVal('lng'));
+            var updated = Object.assign({}, state.logs[idx], {
+                date: getVal('date').trim(),
+                time: getVal('time').trim(),
+                type: getVal('type').trim() || 'ENTRADA',
+                employeeName: getVal('employeeName').trim(),
+                curp: getVal('curp').trim().toUpperCase(),
+                nss: getVal('nss').trim(),
+                lat: isNaN(latVal) ? state.logs[idx].lat : latVal,
+                lng: isNaN(lngVal) ? state.logs[idx].lng : lngVal
+            });
+            if (updated.lat !== null && updated.lat !== undefined && updated.lng !== null && updated.lng !== undefined) {
+                updated.mapsUrl = 'https://www.google.com/maps?q=' + updated.lat + ',' + updated.lng;
+            }
+
+            state.logs[idx] = updated;
+            saveLogs();
+            renderRecentLogs();
+            renderReportsTable();
+            renderDbEditorTable();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'PATCH', {
+                    date: updated.date,
+                    time: updated.time,
+                    type: updated.type,
+                    employee_name: updated.employeeName,
+                    curp: updated.curp,
+                    nss: updated.nss,
+                    lat: updated.lat,
+                    lng: updated.lng,
+                    maps_url: updated.mapsUrl || ''
+                }).then(function() {
+                    setSqlFeedback('Registro ' + recordId + ' actualizado en Supabase SQL.', 'success');
+                }).catch(function(err) {
+                    setSqlFeedback('Guardado local; error en Supabase SQL: ' + err.message, 'error');
+                });
+            } else {
+                setSqlFeedback('Registro ' + recordId + ' actualizado en almacenamiento local.', 'success');
+            }
+            showToast('Registro actualizado (' + recordId + ').', 'success');
+        }
+
+        function deleteDbRowRecord(recordId) {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+
+            openConfirmModal(
+                'Eliminar registro de SQL',
+                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de registros_asistencia?',
+                function() {
+                    state.logs = state.logs.filter(function(r) { return r.id !== recordId; });
+                    saveLogs();
+                    renderRecentLogs();
+                    renderReportsTable();
+                    renderDbEditorTable();
+
+                    if (isSupabaseConfigured()) {
+                        supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
+                            setSqlFeedback('DELETE ejecutado en Supabase para id = ' + recordId + '.', 'success');
+                        }).catch(function(err) {
+                            setSqlFeedback('Eliminado local; error en Supabase DELETE: ' + err.message, 'error');
+                        });
+                    } else {
+                        setSqlFeedback('DELETE ejecutado en datos locales para id = ' + recordId + '.', 'success');
+                    }
+                    showToast('Registro eliminado (' + recordId + ').', 'info');
+                }
+            );
+        }
+
+        function executeQuickSqlCommand() {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var input = document.getElementById('sql-quick-command');
+            var rawSql = input ? input.value.trim() : '';
+            if (!rawSql) {
+                setSqlFeedback('Escribe una sentencia SQL (por ejemplo DELETE o UPDATE en registros_asistencia).', 'error');
+                return;
+            }
+
+            var upper = rawSql.toUpperCase();
+            var idMatch = rawSql.match(/id\s*=\s*'([^']+)'/i);
+
+            if (upper.indexOf('DELETE') === 0) {
+                if (idMatch && idMatch[1]) {
+                    deleteDbRowRecord(idMatch[1]);
+                } else {
+                    openConfirmModal(
+                        'Ejecutar DELETE masivo',
+                        '¿Deseas eliminar todos los registros de asistencia de registros_asistencia?',
+                        function() {
+                            state.logs = [];
+                            saveLogs();
+                            renderRecentLogs();
+                            renderReportsTable();
+                            renderDbEditorTable();
+                            if (isSupabaseConfigured()) {
+                                supabaseRequest('registros_asistencia?id=not.is.null', 'DELETE').catch(function(err) {
+                                    setSqlFeedback('Error en Supabase DELETE: ' + err.message, 'error');
+                                });
+                            }
+                            setSqlFeedback('Todos los registros eliminados de registros_asistencia.', 'success');
+                            showToast('Registros eliminados vía SQL.', 'info');
+                        }
+                    );
+                }
+            } else if (upper.indexOf('UPDATE') === 0 && idMatch && idMatch[1]) {
+                var targetId = idMatch[1];
+                var idx = state.logs.findIndex(function(r) { return r.id === targetId; });
+                if (idx === -1) {
+                    setSqlFeedback('No se encontró ningún registro con id = ' + targetId + '.', 'error');
+                    return;
+                }
+                var typeMatch = rawSql.match(/type\s*=\s*'(ENTRADA|SALIDA)'/i);
+                var nameMatch = rawSql.match(/employee_name\s*=\s*'([^']+)'/i);
+                var patchPayload = {};
+                if (typeMatch) {
+                    state.logs[idx].type = typeMatch[1].toUpperCase();
+                    patchPayload.type = state.logs[idx].type;
+                }
+                if (nameMatch) {
+                    state.logs[idx].employeeName = nameMatch[1];
+                    patchPayload.employee_name = state.logs[idx].employeeName;
+                }
+                saveLogs();
+                renderRecentLogs();
+                renderReportsTable();
+                renderDbEditorTable();
+                if (isSupabaseConfigured() && Object.keys(patchPayload).length > 0) {
+                    supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(targetId), 'PATCH', patchPayload).catch(function(err) {
+                        setSqlFeedback('Error en Supabase UPDATE: ' + err.message, 'error');
+                    });
+                }
+                setSqlFeedback('UPDATE aplicado a id = ' + targetId + '.', 'success');
+                showToast('Registro actualizado vía SQL.', 'success');
+            } else {
+                setSqlFeedback('Comando interpretado: usa la tabla para editar campos o DELETE FROM registros_asistencia WHERE id = \'...\';', 'info');
+            }
+        }
+
+        function setSqlFeedback(msg, type) {
+            var el = document.getElementById('sql-command-feedback');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = 'text-xs font-mono ' + (
+                type === 'error' ? 'text-rose-600 font-semibold' :
+                type === 'success' ? 'text-emerald-700 font-semibold' :
+                'text-slate-600'
+            );
+        }
+    </script>
+
+</body>
+</html>
