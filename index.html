@@ -610,7 +610,7 @@
                             </div>
                         </div>
 
-                        <!-- KPIs de Tiempos Acumulados y Segmentación -->
+                        <!-- KPIs de Tiempos Acumulados, Turnos Nocturnos y Horas Extra -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-1">
                             <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
                                 <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Tiempo Total Acumulado</span>
@@ -619,21 +619,39 @@
                             </div>
 
                             <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Horas Extra Acumuladas</span>
+                                <div id="dash-overtime-time" class="text-2xl sm:text-3xl font-extrabold text-rose-700 font-mono tabular-nums mt-1">00h 00m</div>
+                                <span id="dash-overtime-sub" class="block text-[11px] text-slate-500 mt-1">Excedente sobre jornada base (8h)</span>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Tiempo Nocturno (20:00–06:00)</span>
+                                <div id="dash-night-time" class="text-2xl sm:text-3xl font-extrabold text-violet-700 font-mono tabular-nums mt-1">00h 00m</div>
+                                <span id="dash-night-shifts-sub" class="block text-[11px] text-slate-500 mt-1">0 turnos con franja nocturna</span>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
                                 <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Promedio por Jornada</span>
                                 <div id="dash-avg-time" class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono tabular-nums mt-1">00h 00m</div>
                                 <span id="dash-range-label" class="block text-[11px] text-slate-500 mt-1">Todo el historial</span>
                             </div>
+                        </div>
 
-                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Movimientos en Rango</span>
-                                <div id="dash-movements-count" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums mt-1">0</div>
-                                <span id="dash-in-out-breakdown" class="block text-[11px] font-mono text-slate-500 mt-1">0 Ingresos · 0 Salidas</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                                <div>
+                                    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Movimientos en Rango</span>
+                                    <div id="dash-movements-count" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">0</div>
+                                </div>
+                                <span id="dash-in-out-breakdown" class="text-xs font-mono text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">0 Ingresos · 0 Salidas</span>
                             </div>
 
-                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
-                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Colaboradores Activos en Rango</span>
-                                <div id="dash-active-emps" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums mt-1">0</div>
-                                <span id="dash-open-shifts" class="block text-[11px] text-amber-700 font-medium mt-1">0 turnos sin salida</span>
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
+                                <div>
+                                    <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Colaboradores Activos en Rango</span>
+                                    <div id="dash-active-emps" class="text-2xl font-extrabold text-emerald-700 tabular-nums mt-1">0</div>
+                                </div>
+                                <span id="dash-open-shifts" class="text-xs text-amber-700 font-semibold bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">0 turnos sin salida</span>
                             </div>
                         </div>
 
@@ -2310,7 +2328,7 @@ notify pgrst, 'reload schema';</pre>
             }
             renderRecentLogs();
             if (state.currentAdmin) {
-                renderReportsTable();
+                renderReportsDashboardAndTable();
             }
 
             if (isSupabaseConfigured()) {
@@ -3090,10 +3108,90 @@ notify pgrst, 'reload schema';</pre>
             return hStr + 'h ' + mStr + 'm';
         }
 
+        // Regla de jornada, turno nocturno y horas extra:
+        // - Jornada ordinaria base: 480 minutos (8h) por turno completado; cualquier excedente se calcula como horas extra.
+        // - Franja nocturna: 20:00 a 06:00 (cualquier intervalo [startMs, endMs] se prorratea minuto a minuto
+        //   entre días calendario y contra las ventanas nocturnas [00:00-06:00) y [20:00-24:00)).
+        var STANDARD_SHIFT_MINUTES = 480;
+
+        function computeNightMinutesBetween(startMs, endMs) {
+            if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) return 0;
+            var nightMins = 0;
+            var cur = new Date(startMs);
+            cur.setHours(0, 0, 0, 0);
+            var dayStartMs = cur.getTime();
+            var oneDayMs = 24 * 60 * 60 * 1000;
+
+            while (dayStartMs < endMs) {
+                var nextDayMs = dayStartMs + oneDayMs;
+                var morningNightStart = dayStartMs;
+                var morningNightEnd = dayStartMs + (6 * 60 * 60 * 1000);
+                var eveningNightStart = dayStartMs + (20 * 60 * 60 * 1000);
+                var eveningNightEnd = nextDayMs;
+
+                var ov1Start = Math.max(startMs, morningNightStart);
+                var ov1End = Math.min(endMs, morningNightEnd);
+                if (ov1End > ov1Start) {
+                    nightMins += (ov1End - ov1Start) / 60000;
+                }
+
+                var ov2Start = Math.max(startMs, eveningNightStart);
+                var ov2End = Math.min(endMs, eveningNightEnd);
+                if (ov2End > ov2Start) {
+                    nightMins += (ov2End - ov2Start) / 60000;
+                }
+
+                dayStartMs = nextDayMs;
+            }
+
+            return nightMins;
+        }
+
+        function distributeMinutesAcrossDays(startMs, endMs, byDateMap) {
+            if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) return;
+            var cur = new Date(startMs);
+            cur.setHours(0, 0, 0, 0);
+            var dayStartMs = cur.getTime();
+            var oneDayMs = 24 * 60 * 60 * 1000;
+
+            while (dayStartMs < endMs) {
+                var nextDayMs = dayStartMs + oneDayMs;
+                var segStart = Math.max(startMs, dayStartMs);
+                var segEnd = Math.min(endMs, nextDayMs);
+                if (segEnd > segStart) {
+                    var segMins = (segEnd - segStart) / 60000;
+                    var segNightMins = computeNightMinutesBetween(segStart, segEnd);
+                    var dObj = new Date(dayStartMs);
+                    var y = dObj.getFullYear();
+                    var m = String(dObj.getMonth() + 1);
+                    if (m.length < 2) m = '0' + m;
+                    var d = String(dObj.getDate());
+                    if (d.length < 2) d = '0' + d;
+                    var dKey = y + '-' + m + '-' + d;
+
+                    if (!byDateMap[dKey]) {
+                        byDateMap[dKey] = {
+                            date: dKey,
+                            movements: 0,
+                            minutes: 0,
+                            nightMinutes: 0,
+                            overtimeMinutes: 0
+                        };
+                    }
+                    byDateMap[dKey].minutes += segMins;
+                    byDateMap[dKey].nightMinutes += segNightMins;
+                }
+                dayStartMs = nextDayMs;
+            }
+        }
+
         function computeAccumulatedMetrics(logsList) {
             var byEmployee = {};
             var byDate = {};
             var totalMinutes = 0;
+            var totalNightMinutes = 0;
+            var totalOvertimeMinutes = 0;
+            var nightShiftsCount = 0;
             var completedPairs = 0;
             var openShifts = 0;
             var entriesCount = 0;
@@ -3119,7 +3217,10 @@ notify pgrst, 'reload schema';</pre>
                         name: log.employeeName || 'Colaborador',
                         curp: log.curp || '',
                         minutes: 0,
+                        nightMinutes: 0,
+                        overtimeMinutes: 0,
                         pairs: 0,
+                        nightShifts: 0,
                         movements: 0,
                         entries: 0,
                         exits: 0,
@@ -3135,7 +3236,9 @@ notify pgrst, 'reload schema';</pre>
                     byDate[dateKey] = {
                         date: dateKey,
                         movements: 0,
-                        minutes: 0
+                        minutes: 0,
+                        nightMinutes: 0,
+                        overtimeMinutes: 0
                     };
                 }
                 byDate[dateKey].movements += 1;
@@ -3147,21 +3250,36 @@ notify pgrst, 'reload schema';</pre>
                 if (isEntry) {
                     entriesCount += 1;
                     empStat.entries += 1;
-                    if (!isNaN(ts)) {
+                    if (!isNaN(ts) && empStat.openEntryMs === null) {
                         empStat.openEntryMs = ts;
                     }
                 } else if (isExit) {
                     exitsCount += 1;
                     empStat.exits += 1;
-                    if (!isNaN(ts) && empStat.openEntryMs !== null && ts >= empStat.openEntryMs) {
-                        var diffMins = (ts - empStat.openEntryMs) / 60000;
-                        // Evita desfases extremos si faltó una marca intermedia por más de 24h
-                        if (diffMins <= 1440) {
-                            empStat.minutes += diffMins;
+                    if (!isNaN(ts) && empStat.openEntryMs !== null && ts > empStat.openEntryMs) {
+                        var shiftMins = (ts - empStat.openEntryMs) / 60000;
+                        if (shiftMins <= 2160) {
+                            var shiftNightMins = computeNightMinutesBetween(empStat.openEntryMs, ts);
+                            var shiftOvertimeMins = Math.max(0, shiftMins - STANDARD_SHIFT_MINUTES);
+
+                            empStat.minutes += shiftMins;
+                            empStat.nightMinutes += shiftNightMins;
+                            empStat.overtimeMinutes += shiftOvertimeMins;
                             empStat.pairs += 1;
-                            totalMinutes += diffMins;
+                            if (shiftNightMins > 0) {
+                                empStat.nightShifts += 1;
+                                nightShiftsCount += 1;
+                            }
+
+                            totalMinutes += shiftMins;
+                            totalNightMinutes += shiftNightMins;
+                            totalOvertimeMinutes += shiftOvertimeMins;
                             completedPairs += 1;
-                            byDate[dateKey].minutes += diffMins;
+
+                            distributeMinutesAcrossDays(empStat.openEntryMs, ts, byDate);
+                            if (byDate[dateKey]) {
+                                byDate[dateKey].overtimeMinutes += shiftOvertimeMins;
+                            }
                         }
                         empStat.openEntryMs = null;
                     }
@@ -3175,7 +3293,7 @@ notify pgrst, 'reload schema';</pre>
                 }
                 return item;
             }).sort(function(a, b) {
-                return b.minutes - a.minutes || b.movements - a.movements;
+                return b.minutes - a.minutes || b.overtimeMinutes - a.overtimeMinutes || b.movements - a.movements;
             });
 
             var dateList = Object.keys(byDate).map(function(dKey) {
@@ -3186,6 +3304,9 @@ notify pgrst, 'reload schema';</pre>
 
             return {
                 totalMinutes: totalMinutes,
+                totalNightMinutes: totalNightMinutes,
+                totalOvertimeMinutes: totalOvertimeMinutes,
+                nightShiftsCount: nightShiftsCount,
                 avgMinutes: completedPairs > 0 ? (totalMinutes / completedPairs) : 0,
                 completedPairs: completedPairs,
                 openShifts: openShifts,
@@ -3206,10 +3327,21 @@ notify pgrst, 'reload schema';</pre>
             var toDate = customTo !== undefined ? customTo : (toEl ? toEl.value : '');
             var empId = customEmpId !== undefined ? customEmpId : (empEl ? empEl.value : '');
 
+            var targetEmp = null;
+            var targetCurp = '';
+            if (empId) {
+                targetEmp = (state.employees || []).find(function(e) { return e.id === empId; }) || null;
+                targetCurp = targetEmp ? String(targetEmp.curp || '').trim().toUpperCase() : '';
+            }
+
             return state.logs.filter(function(log) {
                 if (fromDate && log.date < fromDate) return false;
                 if (toDate && log.date > toDate) return false;
-                if (empId && log.employeeId !== empId) return false;
+                if (empId) {
+                    var matchesId = log.employeeId === empId;
+                    var matchesCurp = Boolean(targetCurp && log.curp && String(log.curp).trim().toUpperCase() === targetCurp);
+                    if (!matchesId && !matchesCurp) return false;
+                }
                 return true;
             });
         }
@@ -3235,6 +3367,10 @@ notify pgrst, 'reload schema';</pre>
 
             var totalTimeEl = document.getElementById('dash-total-time');
             var totalSubEl = document.getElementById('dash-total-time-sub');
+            var overtimeEl = document.getElementById('dash-overtime-time');
+            var overtimeSubEl = document.getElementById('dash-overtime-sub');
+            var nightEl = document.getElementById('dash-night-time');
+            var nightSubEl = document.getElementById('dash-night-shifts-sub');
             var avgTimeEl = document.getElementById('dash-avg-time');
             var rangeLabelEl = document.getElementById('dash-range-label');
             var movCountEl = document.getElementById('dash-movements-count');
@@ -3245,6 +3381,14 @@ notify pgrst, 'reload schema';</pre>
             if (totalTimeEl) totalTimeEl.textContent = formatDurationMinutes(metrics.totalMinutes);
             if (totalSubEl) {
                 totalSubEl.textContent = metrics.completedPairs + ' ' + (metrics.completedPairs === 1 ? 'jornada completada' : 'jornadas completadas');
+            }
+            if (overtimeEl) overtimeEl.textContent = formatDurationMinutes(metrics.totalOvertimeMinutes);
+            if (overtimeSubEl) {
+                overtimeSubEl.textContent = 'Base de ' + (STANDARD_SHIFT_MINUTES / 60) + 'h por jornada';
+            }
+            if (nightEl) nightEl.textContent = formatDurationMinutes(metrics.totalNightMinutes);
+            if (nightSubEl) {
+                nightSubEl.textContent = metrics.nightShiftsCount + ' ' + (metrics.nightShiftsCount === 1 ? 'turno nocturno' : 'turnos nocturnos');
             }
             if (avgTimeEl) avgTimeEl.textContent = formatDurationMinutes(metrics.avgMinutes);
             if (rangeLabelEl) {
@@ -3275,7 +3419,10 @@ notify pgrst, 'reload schema';</pre>
                             '<div class="flex items-center justify-between gap-2">' +
                                 '<div class="min-w-0">' +
                                     '<p class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + escapeHTML(item.name) + '</p>' +
-                                    '<p class="text-[11px] font-mono text-slate-500">' + item.movements + ' marcas · ' + item.pairs + ' jornadas</p>' +
+                                    '<p class="text-[11px] font-mono text-slate-500">' + item.movements + ' marcas · ' + item.pairs + ' jornadas · ' +
+                                        '<span class="text-violet-700 font-semibold">Noct: ' + formatDurationMinutes(item.nightMinutes) + '</span> · ' +
+                                        '<span class="text-rose-700 font-semibold">Extra: ' + formatDurationMinutes(item.overtimeMinutes) + '</span>' +
+                                    '</p>' +
                                 '</div>' +
                                 '<span class="text-xs sm:text-sm font-mono font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg shrink-0">' +
                                     formatDurationMinutes(item.minutes) +
@@ -3396,6 +3543,9 @@ notify pgrst, 'reload schema';</pre>
             if (modal) {
                 modal.classList.add('hidden');
                 modal.style.display = 'none';
+                modal.style.position = '';
+                modal.style.inset = '';
+                modal.style.zIndex = '';
             }
         }
 
@@ -3475,8 +3625,7 @@ notify pgrst, 'reload schema';</pre>
             });
 
             var lines = [headers.map(escapeCSV).join(',')].concat(dataLines);
-            var csvContent = '﻿' + lines.join('
-');
+            var csvContent = '\uFEFF' + lines.join('\r\n');
             var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             var filename = 'SIKAT_Reporte_' + dateFrom + '_a_' + dateTo + '.csv';
 
