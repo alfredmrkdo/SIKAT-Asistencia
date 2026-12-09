@@ -1116,7 +1116,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="confirm-modal" style="display: none; position: fixed; inset: 0; z-index: 10050;" class="hidden fixed inset-0 z-[10050] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 animate-fade-in">
             <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
             <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 mt-2"></p>
@@ -3514,18 +3514,56 @@ notify pgrst, 'reload schema';</pre>
             document.getElementById('confirm-modal-message').textContent = message;
 
             var acceptBtn = document.getElementById('confirm-modal-accept');
+            var cancelBtn = document.querySelector('#confirm-modal button[onclick="closeConfirmModal()"]');
+            acceptBtn.disabled = false;
+            acceptBtn.textContent = 'Confirmar';
+            if (cancelBtn) cancelBtn.disabled = false;
+
             acceptBtn.onclick = function() {
                 var cb = state.pendingConfirmCallback;
-                closeConfirmModal();
-                if (typeof cb === 'function') cb();
+                state.pendingConfirmCallback = null;
+                acceptBtn.disabled = true;
+                acceptBtn.textContent = 'Aplicando...';
+                if (cancelBtn) cancelBtn.disabled = true;
+
+                var finishModal = function() {
+                    acceptBtn.disabled = false;
+                    acceptBtn.textContent = 'Confirmar';
+                    if (cancelBtn) cancelBtn.disabled = false;
+                    closeConfirmModal();
+                };
+
+                if (typeof cb === 'function') {
+                    Promise.resolve().then(function() {
+                        return cb();
+                    }).then(function() {
+                        finishModal();
+                    }).catch(function(err) {
+                        console.warn('Error durante acción confirmada:', err);
+                        finishModal();
+                    });
+                } else {
+                    finishModal();
+                }
             };
 
-            document.getElementById('confirm-modal').classList.remove('hidden');
+            var modal = document.getElementById('confirm-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+                modal.style.position = 'fixed';
+                modal.style.inset = '0';
+                modal.style.zIndex = '10050';
+            }
         }
 
         function closeConfirmModal() {
             state.pendingConfirmCallback = null;
-            document.getElementById('confirm-modal').classList.add('hidden');
+            var modal = document.getElementById('confirm-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
         }
 
         function showToast(message, type) {
@@ -4337,28 +4375,83 @@ notify pgrst, 'reload schema';</pre>
                 return;
             }
 
+            var targetTable = activeDbTable;
             openConfirmModal(
                 'Eliminar registro de SQL',
-                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de ' + activeDbTable + '?',
+                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de ' + targetTable + '?',
                 function() {
-                    var rows = getRowsForSqlTable(activeDbTable).slice();
+                    var rows = getRowsForSqlTable(targetTable).slice();
                     var filtered = rows.filter(function(r, i) {
                         if (typeof rowIndex === 'number') return i !== rowIndex;
                         return getRowIdentifier(r, i) !== String(recordId);
                     });
-                    setRowsForSqlTable(activeDbTable, filtered);
-                    renderDbEditorTable();
+
+                    var applyDisplayedUpdate = function() {
+                        setRowsForSqlTable(targetTable, filtered);
+                        if (activeDbTable === targetTable) {
+                            renderDbEditorTable();
+                        }
+                    };
 
                     if (isSupabaseConfigured()) {
-                        supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
-                            setSqlFeedback('DELETE ejecutado en ' + activeDbTable + ' para id = ' + recordId + '.', 'success');
+                        setSqlFeedback('Eliminando registro id = ' + recordId + ' en ' + targetTable + ' (Supabase SQL)...', 'info');
+                        return supabaseRequest(encodeURIComponent(targetTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
+                            return supabaseRequest(encodeURIComponent(targetTable) + '?select=*', 'GET').then(function(remoteRows) {
+                                if (Array.isArray(remoteRows)) {
+                                    if (targetTable === 'registros_asistencia') {
+                                        setRowsForSqlTable(targetTable, remoteRows.map(function(r) {
+                                            return {
+                                                id: r.id, date: r.date, time: r.time, type: r.type,
+                                                employeeId: r.employee_id || '', employeeName: r.employee_name,
+                                                curp: r.curp, nss: r.nss, phone: r.phone || '',
+                                                lat: r.lat, lng: r.lng, accuracy: r.accuracy || 0, mapsUrl: r.maps_url || ''
+                                            };
+                                        }));
+                                    } else if (targetTable === 'colaboradores') {
+                                        setRowsForSqlTable(targetTable, remoteRows.map(function(r) {
+                                            return {
+                                                id: r.id, name: r.name, curp: r.curp, phone: r.phone || '',
+                                                nss: r.nss, accessCode: r.access_code || generateRandomAccessCode(),
+                                                active: r.active !== false, createdAt: r.created_at || ''
+                                            };
+                                        }));
+                                    } else if (targetTable === 'usuarios_admin') {
+                                        setRowsForSqlTable(targetTable, remoteRows.map(function(r) {
+                                            return {
+                                                id: r.id, fullName: r.full_name, username: r.username,
+                                                password: r.password, role: r.role || 'Administrador', createdAt: r.created_at || ''
+                                            };
+                                        }));
+                                    } else {
+                                        setRowsForSqlTable(targetTable, remoteRows);
+                                    }
+                                } else {
+                                    setRowsForSqlTable(targetTable, filtered);
+                                }
+                                if (activeDbTable === targetTable) {
+                                    renderDbEditorTable();
+                                }
+                                var msg = 'Confirmado: DELETE en ' + targetTable + ' (id = ' + recordId + ') reflejado en tabla y Supabase.';
+                                setSqlFeedback(msg, 'success');
+                                showToast(msg, 'success');
+                            }).catch(function() {
+                                applyDisplayedUpdate();
+                                var msg = 'Confirmado: DELETE en ' + targetTable + ' (id = ' + recordId + ') aplicado en Supabase y tabla.';
+                                setSqlFeedback(msg, 'success');
+                                showToast(msg, 'success');
+                            });
                         }).catch(function(err) {
-                            setSqlFeedback('Eliminado local; error en Supabase DELETE (' + activeDbTable + '): ' + err.message, 'error');
+                            var errMsg = 'Error en DELETE de ' + targetTable + ' (id = ' + recordId + '): ' + err.message;
+                            setSqlFeedback(errMsg, 'error');
+                            showToast(errMsg, 'error');
                         });
                     } else {
-                        setSqlFeedback('DELETE ejecutado en ' + activeDbTable + ' (local) para id = ' + recordId + '.', 'success');
+                        applyDisplayedUpdate();
+                        var localMsg = 'Confirmado: DELETE en ' + targetTable + ' (id = ' + recordId + ') reflejado en la tabla.';
+                        setSqlFeedback(localMsg, 'success');
+                        showToast(localMsg, 'success');
+                        return Promise.resolve();
                     }
-                    showToast('Registro eliminado de ' + activeDbTable + '.', 'info');
                 }
             );
         }
@@ -4460,19 +4553,36 @@ notify pgrst, 'reload schema';</pre>
                 if (idMatch && idMatch[1]) {
                     deleteDbRowRecord(idMatch[1]);
                 } else {
+                    var bulkTable = activeDbTable;
                     openConfirmModal(
                         'Ejecutar DELETE masivo',
-                        '¿Deseas eliminar todos los registros de ' + activeDbTable + '?',
+                        '¿Deseas eliminar todos los registros de ' + bulkTable + '?',
                         function() {
-                            setRowsForSqlTable(activeDbTable, []);
-                            renderDbEditorTable();
                             if (isSupabaseConfigured()) {
-                                supabaseRequest(encodeURIComponent(activeDbTable) + '?id=not.is.null', 'DELETE').catch(function(err) {
-                                    setSqlFeedback('Error en Supabase DELETE: ' + err.message, 'error');
+                                setSqlFeedback('Eliminando todos los registros de ' + bulkTable + ' en Supabase SQL...', 'info');
+                                return supabaseRequest(encodeURIComponent(bulkTable) + '?id=not.is.null', 'DELETE').then(function() {
+                                    setRowsForSqlTable(bulkTable, []);
+                                    if (activeDbTable === bulkTable) {
+                                        renderDbEditorTable();
+                                    }
+                                    var msg = 'Confirmado: DELETE masivo en ' + bulkTable + ' reflejado en tabla y Supabase.';
+                                    setSqlFeedback(msg, 'success');
+                                    showToast(msg, 'success');
+                                }).catch(function(err) {
+                                    var errMsg = 'Error en DELETE masivo de ' + bulkTable + ': ' + err.message;
+                                    setSqlFeedback(errMsg, 'error');
+                                    showToast(errMsg, 'error');
                                 });
+                            } else {
+                                setRowsForSqlTable(bulkTable, []);
+                                if (activeDbTable === bulkTable) {
+                                    renderDbEditorTable();
+                                }
+                                var localMsg = 'Confirmado: DELETE masivo en ' + bulkTable + ' reflejado en la tabla.';
+                                setSqlFeedback(localMsg, 'success');
+                                showToast(localMsg, 'success');
+                                return Promise.resolve();
                             }
-                            setSqlFeedback('Todos los registros eliminados de ' + activeDbTable + '.', 'success');
-                            showToast('Registros eliminados vía SQL en ' + activeDbTable + '.', 'info');
                         }
                     );
                 }
