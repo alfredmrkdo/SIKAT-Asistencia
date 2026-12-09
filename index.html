@@ -779,6 +779,30 @@ create table if not exists public.registros_asistencia (
   maps_url text
 );
 
+-- Permitir eliminar colaboradores aunque existan registros históricos en registros_asistencia
+do $$
+declare
+  fk_rec record;
+begin
+  for fk_rec in
+    select tc.constraint_name
+    from information_schema.table_constraints tc
+    join information_schema.key_column_usage kcu
+      on tc.constraint_name = kcu.constraint_name
+     and tc.table_schema = kcu.table_schema
+    join information_schema.constraint_column_usage ccu
+      on ccu.constraint_name = tc.constraint_name
+     and ccu.table_schema = tc.table_schema
+    where tc.constraint_type = 'FOREIGN KEY'
+      and tc.table_schema = 'public'
+      and tc.table_name = 'registros_asistencia'
+      and kcu.column_name = 'employee_id'
+      and ccu.table_name = 'colaboradores'
+  loop
+    execute format('alter table public.registros_asistencia drop constraint if exists %I', fk_rec.constraint_name);
+  end loop;
+end $$;
+
 alter table public.colaboradores enable row level security;
 alter table public.usuarios_admin enable row level security;
 alter table public.registros_asistencia enable row level security;
@@ -791,6 +815,64 @@ create policy "acceso_publico_admins" on public.usuarios_admin for all using (tr
 
 drop policy if exists "acceso_publico_registros" on public.registros_asistencia;
 create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);
+
+-- Bloquear DELETE público en colaboradores y usuarios_admin si no viene sesión de administrador autenticada
+create or replace function public.validar_borrado_admin()
+returns trigger
+language plpgsql
+security definer
+as $$
+declare
+  req_headers json;
+  admin_user text;
+  admin_pass text;
+  root_token text;
+  is_valid_admin boolean := false;
+begin
+  begin
+    req_headers := current_setting('request.headers', true)::json;
+    admin_user := coalesce(req_headers->>'x-sikat-admin-user', '');
+    admin_pass := coalesce(req_headers->>'x-sikat-admin-pass', '');
+    root_token := coalesce(req_headers->>'x-sikat-root', '');
+  exception when others then
+    admin_user := '';
+    admin_pass := '';
+    root_token := '';
+  end;
+
+  if root_token = 'root:Smalfdlmi1991' then
+    return old;
+  end if;
+
+  if admin_user <> '' and admin_pass <> '' then
+    select exists(
+      select 1
+      from public.usuarios_admin u
+      where lower(u.username) = lower(admin_user)
+        and u.password = admin_pass
+    ) into is_valid_admin;
+
+    if is_valid_admin then
+      return old;
+    end if;
+  end if;
+
+  raise exception 'Operación DELETE denegada en %: requiere iniciar sesión como administrador en Administrar datos.', tg_table_name
+    using errcode = 'P0001';
+end;
+$$;
+
+drop trigger if exists trg_proteger_delete_colaboradores on public.colaboradores;
+create trigger trg_proteger_delete_colaboradores
+before delete on public.colaboradores
+for each row
+execute function public.validar_borrado_admin();
+
+drop trigger if exists trg_proteger_delete_usuarios_admin on public.usuarios_admin;
+create trigger trg_proteger_delete_usuarios_admin
+before delete on public.usuarios_admin
+for each row
+execute function public.validar_borrado_admin();
 
 create or replace function public.validar_inmutabilidad_registros()
 returns trigger
@@ -1263,13 +1345,20 @@ notify pgrst, 'reload schema';</pre>
                 state.watchId = null;
             }
 
-            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-amber-500 animate-pulse';
-            if (statusMsg) statusMsg.textContent = 'Obteniendo coordenadas GPS del dispositivo...';
+            // Reinicia lecturas previas imprecisas al forzar actualización GPS
+            state.gps.active = false;
+            state.gps.lat = null;
+            state.gps.lng = null;
+            state.gps.accuracy = null;
+            updateActionButtonsState();
 
-            var options = {
+            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-amber-500 animate-pulse';
+            if (statusMsg) statusMsg.textContent = 'Solicitando señal GNSS/GPS de alta precisión (evitando ubicaciones aproximadas de red)...';
+
+            var highAccuracyOptions = {
                 enableHighAccuracy: true,
-                timeout: 15000,
-                maximumAge: 10000
+                timeout: 25000,
+                maximumAge: 0
             };
 
             navigator.geolocation.getCurrentPosition(
@@ -1279,7 +1368,7 @@ notify pgrst, 'reload schema';</pre>
                         onGPSError(err);
                     }
                 },
-                options
+                highAccuracyOptions
             );
 
             state.watchId = navigator.geolocation.watchPosition(
@@ -1289,7 +1378,7 @@ notify pgrst, 'reload schema';</pre>
                         onGPSError(err);
                     }
                 },
-                options
+                highAccuracyOptions
             );
         }
 
@@ -1304,11 +1393,28 @@ notify pgrst, 'reload schema';</pre>
                 return;
             }
 
+            var roundedAcc = typeof accuracy === 'number' && !isNaN(accuracy) ? Math.max(1, Math.round(accuracy)) : 9999;
+
+            // Solo reemplaza coordenadas activas si la nueva lectura tiene igual o mejor precisión (menor radio en metros)
+            var shouldAcceptCoords = (
+                state.gps.lat === null ||
+                state.gps.lng === null ||
+                state.gps.accuracy === null ||
+                roundedAcc <= state.gps.accuracy
+            );
+
+            if (shouldAcceptCoords) {
+                state.gps.lat = Number(latitude.toFixed(6));
+                state.gps.lng = Number(longitude.toFixed(6));
+                state.gps.accuracy = roundedAcc;
+            }
+
             state.gps.active = true;
-            state.gps.lat = Number(latitude.toFixed(6));
-            state.gps.lng = Number(longitude.toFixed(6));
-            state.gps.accuracy = typeof accuracy === 'number' ? Math.round(accuracy) : 0;
             state.gps.error = null;
+
+            var currentAcc = state.gps.accuracy;
+            var isHighPrecision = currentAcc <= 35;
+            var isModeratePrecision = currentAcc > 35 && currentAcc <= 150;
 
             var statusDot = document.getElementById('gps-status-dot');
             var statusMsg = document.getElementById('gps-status-message');
@@ -1318,18 +1424,34 @@ notify pgrst, 'reload schema';</pre>
             var lockText = document.getElementById('gps-lock-text');
             var mapsLink = document.getElementById('gps-maps-link');
 
-            if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500';
-            if (statusMsg) statusMsg.textContent = 'Ubicación GPS verificada y lista para registrar asistencia.';
-            if (latEl) latEl.textContent = state.gps.lat.toFixed(6);
-            if (lngEl) lngEl.textContent = state.gps.lng.toFixed(6);
-            if (accEl) accEl.textContent = '+/-' + state.gps.accuracy + ' m';
+            if (latEl && state.gps.lat !== null) latEl.textContent = state.gps.lat.toFixed(6);
+            if (lngEl && state.gps.lng !== null) lngEl.textContent = state.gps.lng.toFixed(6);
+            if (accEl) accEl.textContent = '+/-' + currentAcc + ' m';
 
-            if (lockText) {
-                lockText.className = 'font-semibold text-emerald-700';
-                lockText.textContent = 'Estado: GPS activo y verificado';
+            if (isHighPrecision) {
+                if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500';
+                if (statusMsg) statusMsg.textContent = 'Ubicación GPS de alta precisión (+/-' + currentAcc + ' m) lista para registrar.';
+                if (lockText) {
+                    lockText.className = 'font-semibold text-emerald-700';
+                    lockText.textContent = 'Estado: GPS activo — Precisión alta (+/-' + currentAcc + ' m)';
+                }
+            } else if (isModeratePrecision) {
+                if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-emerald-500 animate-pulse';
+                if (statusMsg) statusMsg.textContent = 'GPS activo (+/-' + currentAcc + ' m). Refinando señal satelital en segundo plano...';
+                if (lockText) {
+                    lockText.className = 'font-semibold text-emerald-700';
+                    lockText.textContent = 'Estado: GPS activo — Precisión media (+/-' + currentAcc + ' m, afinando)';
+                }
+            } else {
+                if (statusDot) statusDot.className = 'w-3 h-3 rounded-full bg-amber-500 animate-pulse';
+                if (statusMsg) statusMsg.textContent = 'Ubicación inicial aproximada (+/-' + currentAcc + ' m). Mantén la pantalla abierta o sal a cielo abierto para mejorar la precisión.';
+                if (lockText) {
+                    lockText.className = 'font-semibold text-amber-700';
+                    lockText.textContent = 'Estado: GPS activo — Precisión baja (+/-' + currentAcc + ' m, buscando satélite)';
+                }
             }
 
-            if (mapsLink) {
+            if (mapsLink && state.gps.lat !== null && state.gps.lng !== null) {
                 mapsLink.href = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
                 mapsLink.classList.remove('hidden');
             }
@@ -2421,6 +2543,10 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function confirmDeleteEmployee(empId) {
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador en Administrar datos para eliminar colaboradores.', 'error');
+                return;
+            }
             var emp = null;
             for (var i = 0; i < state.employees.length; i++) {
                 if (state.employees[i].id === empId) {
@@ -2447,9 +2573,10 @@ notify pgrst, 'reload schema';</pre>
                         supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'DELETE').then(function() {
                             state.deletedEmployeeIds = state.deletedEmployeeIds.filter(function(id) { return id !== empId; });
                             saveDeletedTombstones();
+                            showToast('Colaborador eliminado de la base de datos y del padrón.', 'success');
                         }).catch(function(err) {
                             console.warn('Error al eliminar empleado en Supabase:', err);
-                            showToast('Eliminado local; reintentando borrar en nube: ' + err.message, 'error');
+                            showToast('SQL en colaboradores rechazó el borrado: ' + (err && err.message ? err.message : 'Verifica políticas o restricciones en Supabase'), 'error');
                         });
                     }
 
@@ -2702,6 +2829,10 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function confirmDeleteAdminUser(adminId) {
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador en Administrar datos para eliminar administradores.', 'error');
+                return;
+            }
             if (state.admins.length <= 1) {
                 showToast('Debe existir al menos un usuario administrador activo.', 'error');
                 return;
@@ -2911,12 +3042,30 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function supabaseRequest(path, method, bodyObj, extraHeaders) {
+            var upperMethod = String(method || 'GET').toUpperCase();
+            var lowerPath = String(path || '').toLowerCase();
+
+            if (upperMethod === 'DELETE') {
+                if (lowerPath.indexOf('registros_asistencia') === 0) {
+                    if (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true) {
+                        return Promise.reject(new Error('Bloqueado: se requiere sesión root en Ver DB para eliminar registros de asistencia.'));
+                    }
+                } else if (!state.currentAdmin && (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true)) {
+                    return Promise.reject(new Error('Bloqueado: debes iniciar sesión como administrador en Administrar datos para borrar datos en SQL.'));
+                }
+            }
+
             var endpoint = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/' + path;
             var headers = {
                 'apikey': state.supabaseKey,
                 'Authorization': 'Bearer ' + state.supabaseKey,
                 'Content-Type': 'application/json'
             };
+
+            if (state.currentAdmin && state.currentAdmin.username && state.currentAdmin.password) {
+                headers['x-sikat-admin-user'] = state.currentAdmin.username;
+                headers['x-sikat-admin-pass'] = state.currentAdmin.password;
+            }
 
             if (typeof dbAuthenticated !== 'undefined' && dbAuthenticated === true) {
                 headers['x-sikat-root'] = DB_ROOT_USER + ':' + DB_ROOT_PASS;
@@ -2961,8 +3110,8 @@ notify pgrst, 'reload schema';</pre>
 
             var feedback = document.getElementById('cloud-sync-feedback');
 
-            var pendingEmpDeletes = (state.deletedEmployeeIds || []).slice();
-            var pendingAdmDeletes = (state.deletedAdminIds || []).slice();
+            var pendingEmpDeletes = state.currentAdmin ? (state.deletedEmployeeIds || []).slice() : [];
+            var pendingAdmDeletes = state.currentAdmin ? (state.deletedAdminIds || []).slice() : [];
 
             var deleteEmpPromises = pendingEmpDeletes.map(function(delId) {
                 return supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(delId), 'DELETE').catch(function() { return null; });
