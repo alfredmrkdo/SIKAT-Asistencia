@@ -300,6 +300,126 @@
                 </div>
             </div>
 
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Consultar mis registros</h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Consulta tus últimos 10 movimientos de ingreso y salida autenticándote con tu código personal de WhatsApp.
+                        </p>
+                    </div>
+                </div>
+
+                <button type="button" onclick="openMyRecordsView()"
+                    class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 shrink-0">
+                    <span>Consultar mis registros</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                    </svg>
+                </button>
+            </div>
+
+        </section>
+
+        <section id="my-records-view" class="hidden space-y-6 animate-fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+                            Consulta Personal de Asistencia
+                        </span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">
+                            Consultar mis registros
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Selecciona tu nombre e ingresa el mismo código personal de 4 dígitos enviado por WhatsApp para ver únicamente tus últimos 10 registros.
+                        </p>
+                    </div>
+
+                    <button type="button" onclick="closeMyRecordsView()"
+                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-all self-start sm:self-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                        </svg>
+                        <span>Volver al Checador</span>
+                    </button>
+                </div>
+
+                <form id="form-my-records-auth" onsubmit="handleMyRecordsAuth(event)" class="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                        <div class="md:col-span-5">
+                            <label for="my-records-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                                Colaborador *
+                            </label>
+                            <select id="my-records-employee-select" onchange="handleMyRecordsEmployeeChange()"
+                                class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                <option value="">-- Selecciona tu nombre --</option>
+                            </select>
+                        </div>
+
+                        <div class="md:col-span-4">
+                            <label for="my-records-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                                Código de WhatsApp (4 dígitos) *
+                            </label>
+                            <input type="password" id="my-records-code-input" maxlength="4" inputmode="numeric" autocomplete="off"
+                                placeholder="••••"
+                                class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+
+                        <div class="md:col-span-3 flex gap-2">
+                            <button type="submit"
+                                class="w-full px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Ver mis registros
+                            </button>
+                        </div>
+                    </div>
+
+                    <p id="my-records-auth-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2">
+                        Selecciona tu nombre e ingresa el código correcto asignado a tu usuario.
+                    </p>
+                </form>
+
+                <div id="my-records-results-container" class="hidden space-y-4 animate-fade-in">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-indigo-50/70 border border-indigo-200 rounded-xl p-4">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Sesión verificada del colaborador</span>
+                            <h3 id="my-records-emp-name" class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">--</h3>
+                            <p class="text-xs font-mono text-slate-600 mt-0.5">
+                                CURP: <strong id="my-records-emp-curp" class="text-slate-800">--</strong>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="my-records-count-badge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-white text-indigo-700 border border-indigo-200">
+                                0 registros
+                            </span>
+                            <button type="button" onclick="logoutMyRecordsSession()"
+                                class="px-3.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold transition-colors">
+                                Cerrar consulta
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                    <th class="py-3 px-4">Fecha</th>
+                                    <th class="py-3 px-4">Hora</th>
+                                    <th class="py-3 px-4">Movimiento</th>
+                                    <th class="py-3 px-4">Colaborador</th>
+                                    <th class="py-3 px-4">Ubicación GPS</th>
+                                </tr>
+                            </thead>
+                            <tbody id="my-records-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section id="admin-panel" class="hidden space-y-6 animate-fade-in">
@@ -905,7 +1025,9 @@ notify pgrst, 'reload schema';</pre>
             SUPABASE_URL: 'sikat_supabase_url_v1',
             SUPABASE_KEY: 'sikat_supabase_key_v1',
             WHATSAPP_WEBHOOK_URL: 'sikat_whatsapp_webhook_url_v1',
-            WHATSAPP_WEBHOOK_TOKEN: 'sikat_whatsapp_webhook_token_v1'
+            WHATSAPP_WEBHOOK_TOKEN: 'sikat_whatsapp_webhook_token_v1',
+            DELETED_EMPLOYEES: 'sikat_deleted_employees_v1',
+            DELETED_ADMINS: 'sikat_deleted_admins_v1'
         };
 
         // Pega aqui tu Project URL y Anon Public Key de Supabase para que queden conectados
@@ -974,7 +1096,10 @@ notify pgrst, 'reload schema';</pre>
                 accuracy: null,
                 error: null
             },
+            deletedEmployeeIds: [],
+            deletedAdminIds: [],
             selectedEmployee: null,
+            authenticatedRecordEmployeeId: null,
             currentAdmin: null,
             watchId: null,
             pendingConfirmCallback: null,
@@ -1028,6 +1153,25 @@ notify pgrst, 'reload schema';</pre>
                 state.whatsappWebhookToken = (PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN && PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN.trim())
                     ? PRECONFIGURED_WHATSAPP_WEBHOOK_TOKEN.trim()
                     : ((savedWaToken && savedWaToken.trim()) ? savedWaToken.trim() : '');
+
+                var rawDelEmp = localStorage.getItem(STORAGE_KEYS.DELETED_EMPLOYEES);
+                var rawDelAdm = localStorage.getItem(STORAGE_KEYS.DELETED_ADMINS);
+                state.deletedEmployeeIds = rawDelEmp ? JSON.parse(rawDelEmp) : [];
+                state.deletedAdminIds = rawDelAdm ? JSON.parse(rawDelAdm) : [];
+                if (!Array.isArray(state.deletedEmployeeIds)) state.deletedEmployeeIds = [];
+                if (!Array.isArray(state.deletedAdminIds)) state.deletedAdminIds = [];
+
+                if (state.deletedEmployeeIds.length > 0) {
+                    state.employees = state.employees.filter(function(e) {
+                        return state.deletedEmployeeIds.indexOf(e.id) === -1;
+                    });
+                }
+                if (state.deletedAdminIds.length > 0) {
+                    state.admins = state.admins.filter(function(a) {
+                        return state.deletedAdminIds.indexOf(a.id) === -1 &&
+                               state.deletedAdminIds.indexOf(String(a.username || '').toLowerCase()) === -1;
+                    });
+                }
 
                 if (!rawEmployees) saveEmployees();
                 if (!rawAdmins) saveAdmins();
@@ -1258,6 +1402,21 @@ notify pgrst, 'reload schema';</pre>
 
             if (hintEl) {
                 hintEl.classList.toggle('hidden', activeEmployees.length > 0);
+            }
+
+            var myRecordsSelectEl = document.getElementById('my-records-employee-select');
+            if (myRecordsSelectEl) {
+                var prevMyRec = myRecordsSelectEl.value;
+                myRecordsSelectEl.innerHTML = '<option value="">-- Selecciona tu nombre --</option>';
+                activeEmployees.forEach(function(emp) {
+                    var opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = emp.name;
+                    myRecordsSelectEl.appendChild(opt);
+                });
+                if (prevMyRec && activeEmployees.some(function(e) { return e.id === prevMyRec; })) {
+                    myRecordsSelectEl.value = prevMyRec;
+                }
             }
 
             if (filterSelectEl) {
@@ -1856,21 +2015,32 @@ notify pgrst, 'reload schema';</pre>
             if (modal) modal.classList.add('hidden');
         }
 
-        function handleAdminLogin(e) {
-            e.preventDefault();
-            var usernameInput = document.getElementById('login-username').value.trim();
-            var passwordInput = document.getElementById('login-password').value;
-            var errMsg = document.getElementById('login-error-msg');
+        function saveDeletedTombstones() {
+            localStorage.setItem(STORAGE_KEYS.DELETED_EMPLOYEES, JSON.stringify(state.deletedEmployeeIds || []));
+            localStorage.setItem(STORAGE_KEYS.DELETED_ADMINS, JSON.stringify(state.deletedAdminIds || []));
+        }
 
-            var matchedAdmin = null;
-            for (var i = 0; i < state.admins.length; i++) {
-                var adm = state.admins[i];
-                if (adm.username.toLowerCase() === usernameInput.toLowerCase() && adm.password === passwordInput) {
-                    matchedAdmin = adm;
-                    break;
-                }
+        function markEmployeeDeleted(empId) {
+            if (!empId) return;
+            if (state.deletedEmployeeIds.indexOf(empId) === -1) {
+                state.deletedEmployeeIds.push(empId);
             }
+            saveDeletedTombstones();
+        }
 
+        function markAdminDeleted(admin) {
+            if (!admin) return;
+            if (admin.id && state.deletedAdminIds.indexOf(admin.id) === -1) {
+                state.deletedAdminIds.push(admin.id);
+            }
+            var uname = String(admin.username || '').toLowerCase();
+            if (uname && state.deletedAdminIds.indexOf(uname) === -1) {
+                state.deletedAdminIds.push(uname);
+            }
+            saveDeletedTombstones();
+        }
+
+        function completeAdminLoginWithMatch(matchedAdmin, errMsg) {
             if (!matchedAdmin) {
                 if (errMsg) errMsg.classList.remove('hidden');
                 showToast('Usuario o contraseña inválidos.', 'error');
@@ -1881,6 +2051,9 @@ notify pgrst, 'reload schema';</pre>
             closeLoginModal();
 
             document.getElementById('checker-view').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            logoutMyRecordsSession(true);
             document.getElementById('admin-panel').classList.remove('hidden');
             document.getElementById('btn-open-admin').classList.add('hidden');
             document.getElementById('btn-logout-admin').classList.remove('hidden');
@@ -1903,6 +2076,63 @@ notify pgrst, 'reload schema';</pre>
             showToast('Sesión iniciada como ' + matchedAdmin.fullName + '.', 'success');
         }
 
+        function findMatchingAdmin(usernameInput, passwordInput) {
+            for (var i = 0; i < state.admins.length; i++) {
+                var adm = state.admins[i];
+                if (state.deletedAdminIds.indexOf(adm.id) !== -1 ||
+                    state.deletedAdminIds.indexOf(String(adm.username || '').toLowerCase()) !== -1) {
+                    continue;
+                }
+                if (adm.username.toLowerCase() === usernameInput.toLowerCase() && adm.password === passwordInput) {
+                    return adm;
+                }
+            }
+            return null;
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            var usernameInput = document.getElementById('login-username').value.trim();
+            var passwordInput = document.getElementById('login-password').value;
+            var errMsg = document.getElementById('login-error-msg');
+            if (errMsg) errMsg.classList.add('hidden');
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('usuarios_admin?select=*', 'GET').then(function(remoteAdmins) {
+                    if (Array.isArray(remoteAdmins)) {
+                        var admMap = {};
+                        remoteAdmins.forEach(function(r) {
+                            var uKey = String(r.username || '').toLowerCase();
+                            if (!uKey) return;
+                            if (state.deletedAdminIds.indexOf(r.id) !== -1 || state.deletedAdminIds.indexOf(uKey) !== -1) {
+                                return;
+                            }
+                            admMap[uKey] = {
+                                id: r.id,
+                                fullName: r.full_name,
+                                username: r.username,
+                                password: r.password,
+                                role: r.role || 'Administrador',
+                                createdAt: r.created_at || ''
+                            };
+                        });
+                        var syncedAdmins = Object.keys(admMap).map(function(k) { return admMap[k]; });
+                        if (syncedAdmins.length > 0) {
+                            state.admins = syncedAdmins;
+                            saveAdmins();
+                        }
+                    }
+                    completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+                }).catch(function(err) {
+                    console.warn('Error al consultar usuarios_admin en login:', err);
+                    completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+                });
+                return;
+            }
+
+            completeAdminLoginWithMatch(findMatchingAdmin(usernameInput, passwordInput), errMsg);
+        }
+
         function logoutAdmin() {
             state.currentAdmin = null;
             if (typeof dbAuthenticated !== 'undefined') dbAuthenticated = false;
@@ -1921,9 +2151,153 @@ notify pgrst, 'reload schema';</pre>
 
         function returnToChecker() {
             document.getElementById('admin-panel').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            logoutMyRecordsSession(true);
             document.getElementById('checker-view').classList.remove('hidden');
             populateEmployeeDropdowns();
             renderRecentLogs();
+        }
+
+        function openMyRecordsView() {
+            clearSelectedEmployee();
+            logoutMyRecordsSession(true);
+            populateEmployeeDropdowns();
+            document.getElementById('checker-view').classList.add('hidden');
+            document.getElementById('admin-panel').classList.add('hidden');
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.remove('hidden');
+            if (isSupabaseConfigured()) {
+                syncWithSupabase(false);
+            }
+        }
+
+        function closeMyRecordsView() {
+            logoutMyRecordsSession(true);
+            var myRecView = document.getElementById('my-records-view');
+            if (myRecView) myRecView.classList.add('hidden');
+            document.getElementById('checker-view').classList.remove('hidden');
+            populateEmployeeDropdowns();
+        }
+
+        function handleMyRecordsEmployeeChange() {
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+            if (codeEl) codeEl.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (state.authenticatedRecordEmployeeId) {
+                state.authenticatedRecordEmployeeId = null;
+                var resultsBox = document.getElementById('my-records-results-container');
+                var tbody = document.getElementById('my-records-tbody');
+                if (resultsBox) resultsBox.classList.add('hidden');
+                if (tbody) tbody.innerHTML = '';
+            }
+        }
+
+        function logoutMyRecordsSession(silent) {
+            state.authenticatedRecordEmployeeId = null;
+            var sel = document.getElementById('my-records-employee-select');
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+            var resultsBox = document.getElementById('my-records-results-container');
+            var tbody = document.getElementById('my-records-tbody');
+            if (sel) sel.value = '';
+            if (codeEl) codeEl.value = '';
+            if (errEl) errEl.classList.add('hidden');
+            if (resultsBox) resultsBox.classList.add('hidden');
+            if (tbody) tbody.innerHTML = '';
+            if (!silent) {
+                showToast('Consulta personal cerrada.', 'info');
+            }
+        }
+
+        function handleMyRecordsAuth(e) {
+            e.preventDefault();
+            var sel = document.getElementById('my-records-employee-select');
+            var codeEl = document.getElementById('my-records-code-input');
+            var errEl = document.getElementById('my-records-auth-error');
+
+            var empId = sel ? sel.value : '';
+            var enteredCode = codeEl ? codeEl.value.trim() : '';
+
+            var emp = null;
+            for (var i = 0; i < state.employees.length; i++) {
+                if (state.employees[i].id === empId && Boolean(state.employees[i].active)) {
+                    emp = state.employees[i];
+                    break;
+                }
+            }
+
+            if (!emp || !enteredCode || String(emp.accessCode || '') !== enteredCode) {
+                state.authenticatedRecordEmployeeId = null;
+                var resultsBox = document.getElementById('my-records-results-container');
+                if (resultsBox) resultsBox.classList.add('hidden');
+                if (errEl) errEl.classList.remove('hidden');
+                showToast('Nombre o código personal de WhatsApp incorrecto.', 'error');
+                return;
+            }
+
+            if (errEl) errEl.classList.add('hidden');
+            state.authenticatedRecordEmployeeId = emp.id;
+            renderAuthenticatedEmployeeRecords(emp);
+            showToast('Acceso verificado para ' + emp.name + '.', 'success');
+        }
+
+        function renderAuthenticatedEmployeeRecords(emp) {
+            var resultsBox = document.getElementById('my-records-results-container');
+            var nameEl = document.getElementById('my-records-emp-name');
+            var curpEl = document.getElementById('my-records-emp-curp');
+            var badgeEl = document.getElementById('my-records-count-badge');
+            var tbody = document.getElementById('my-records-tbody');
+
+            if (!emp || state.authenticatedRecordEmployeeId !== emp.id) return;
+
+            var targetId = String(emp.id || '');
+            var targetCurp = String(emp.curp || '').toUpperCase();
+
+            // Filtra estrictamente solo los registros pertenecientes a este colaborador (últimos 10)
+            var ownLogs = state.logs.filter(function(log) {
+                if (log.employeeId && String(log.employeeId) === targetId) return true;
+                if (targetCurp && String(log.curp || '').toUpperCase() === targetCurp) return true;
+                return false;
+            }).slice(0, 10);
+
+            if (nameEl) nameEl.textContent = emp.name;
+            if (curpEl) curpEl.textContent = maskCurpFirst10(emp.curp);
+            if (badgeEl) {
+                badgeEl.textContent = 'Mostrando últimos ' + ownLogs.length + ' de máx. 10';
+            }
+
+            if (tbody) {
+                if (ownLogs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No tienes registros de ingreso o salida todavía.</td></tr>';
+                } else {
+                    tbody.innerHTML = ownLogs.map(function(log) {
+                        var isEntry = log.type === 'ENTRADA';
+                        var badgeClass = isEntry
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-100 text-amber-800 border-amber-200';
+                        var label = isEntry ? 'Ingreso' : 'Salida';
+                        var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+
+                        return '<tr class="hover:bg-slate-50/80 transition-colors">' +
+                            '<td class="py-3 px-4 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
+                            '<td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
+                            '<td class="py-3 px-4 whitespace-nowrap">' +
+                                '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ' + badgeClass + '">' + label + '</span>' +
+                            '</td>' +
+                            '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(emp.name) + '</td>' +
+                            '<td class="py-3 px-4 font-mono text-xs whitespace-nowrap">' +
+                                '<a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 underline font-sans font-semibold">' +
+                                    escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) +
+                                '</a>' +
+                            '</td>' +
+                        '</tr>';
+                    }).join('');
+                }
+            }
+
+            if (resultsBox) resultsBox.classList.remove('hidden');
         }
 
         function switchAdminTab(tabName) {
@@ -2060,6 +2434,7 @@ notify pgrst, 'reload schema';</pre>
                 'Eliminar colaborador',
                 '¿Deseas eliminar a ' + emp.name + ' (CURP: ' + emp.curp + ') del padrón de colaboradores?',
                 function() {
+                    markEmployeeDeleted(empId);
                     state.employees = state.employees.filter(function(e) { return e.id !== empId; });
                     if (state.selectedEmployee && state.selectedEmployee.id === empId) {
                         clearSelectedEmployee();
@@ -2069,8 +2444,12 @@ notify pgrst, 'reload schema';</pre>
                     populateEmployeeDropdowns();
 
                     if (isSupabaseConfigured()) {
-                        supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'DELETE').catch(function(err) {
+                        supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'DELETE').then(function() {
+                            state.deletedEmployeeIds = state.deletedEmployeeIds.filter(function(id) { return id !== empId; });
+                            saveDeletedTombstones();
+                        }).catch(function(err) {
                             console.warn('Error al eliminar empleado en Supabase:', err);
+                            showToast('Eliminado local; reintentando borrar en nube: ' + err.message, 'error');
                         });
                     }
 
@@ -2341,13 +2720,21 @@ notify pgrst, 'reload schema';</pre>
                 'Eliminar usuario administrador',
                 '¿Deseas eliminar el acceso administrativo de "' + target.username + '"?',
                 function() {
+                    markAdminDeleted(target);
                     state.admins = state.admins.filter(function(a) { return a.id !== adminId; });
                     saveAdmins();
                     renderAdminUsersTable();
 
                     if (isSupabaseConfigured()) {
-                        supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(adminId), 'DELETE').catch(function(err) {
+                        supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(adminId), 'DELETE').then(function() {
+                            var uKey = String(target.username || '').toLowerCase();
+                            state.deletedAdminIds = state.deletedAdminIds.filter(function(item) {
+                                return item !== adminId && item !== uKey;
+                            });
+                            saveDeletedTombstones();
+                        }).catch(function(err) {
                             console.warn('Error al eliminar admin en Supabase:', err);
+                            showToast('Eliminado local; reintentando borrar en nube: ' + err.message, 'error');
                         });
                     }
 
@@ -2574,11 +2961,23 @@ notify pgrst, 'reload schema';</pre>
 
             var feedback = document.getElementById('cloud-sync-feedback');
 
-            Promise.all([
-                supabaseRequest('colaboradores?select=*', 'GET'),
-                state.currentAdmin ? supabaseRequest('usuarios_admin?select=*', 'GET') : Promise.resolve([]),
-                supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
-            ]).then(function(results) {
+            var pendingEmpDeletes = (state.deletedEmployeeIds || []).slice();
+            var pendingAdmDeletes = (state.deletedAdminIds || []).slice();
+
+            var deleteEmpPromises = pendingEmpDeletes.map(function(delId) {
+                return supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(delId), 'DELETE').catch(function() { return null; });
+            });
+            var deleteAdmPromises = pendingAdmDeletes.map(function(delKey) {
+                return supabaseRequest('usuarios_admin?id=eq.' + encodeURIComponent(delKey), 'DELETE').catch(function() { return null; });
+            });
+
+            Promise.all(deleteEmpPromises.concat(deleteAdmPromises)).then(function() {
+                return Promise.all([
+                    supabaseRequest('colaboradores?select=*', 'GET'),
+                    supabaseRequest('usuarios_admin?select=*', 'GET'),
+                    supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
+                ]);
+            }).then(function(results) {
                 var remoteEmployees = Array.isArray(results[0]) ? results[0] : [];
                 var remoteAdmins = Array.isArray(results[1]) ? results[1] : [];
                 var remoteLogs = Array.isArray(results[2]) ? results[2] : [];
@@ -2588,6 +2987,7 @@ notify pgrst, 'reload schema';</pre>
 
                 var empMap = {};
                 remoteEmployees.forEach(function(r) {
+                    if (state.deletedEmployeeIds.indexOf(r.id) !== -1) return;
                     var localMatch = localEmpById[r.id];
                     var resolvedCode = (r.access_code && String(r.access_code).trim())
                         ? String(r.access_code).trim()
@@ -2603,20 +3003,17 @@ notify pgrst, 'reload schema';</pre>
                         createdAt: r.created_at || ''
                     };
                 });
-                state.employees.forEach(function(localEmp) {
-                    if (!empMap[localEmp.id]) {
-                        if (!localEmp.accessCode) {
-                            localEmp.accessCode = generateRandomAccessCode();
-                        }
-                        empMap[localEmp.id] = localEmp;
-                    }
-                });
                 state.employees = Object.keys(empMap).map(function(k) { return empMap[k]; });
                 saveEmployees();
 
                 var admMap = {};
                 remoteAdmins.forEach(function(r) {
-                    admMap[r.username.toLowerCase()] = {
+                    var uKey = String(r.username || '').toLowerCase();
+                    if (!uKey) return;
+                    if (state.deletedAdminIds.indexOf(r.id) !== -1 || state.deletedAdminIds.indexOf(uKey) !== -1) {
+                        return;
+                    }
+                    admMap[uKey] = {
                         id: r.id,
                         fullName: r.full_name,
                         username: r.username,
@@ -2625,14 +3022,17 @@ notify pgrst, 'reload schema';</pre>
                         createdAt: r.created_at || ''
                     };
                 });
-                state.admins.forEach(function(localAdm) {
-                    var key = localAdm.username.toLowerCase();
-                    if (!admMap[key]) {
-                        admMap[key] = localAdm;
-                    }
-                });
-                state.admins = Object.keys(admMap).map(function(k) { return admMap[k]; });
-                saveAdmins();
+                var syncedAdmins = Object.keys(admMap).map(function(k) { return admMap[k]; });
+                if (syncedAdmins.length > 0) {
+                    state.admins = syncedAdmins;
+                    saveAdmins();
+                } else if (remoteAdmins.length === 0 && state.currentAdmin) {
+                    state.admins = state.admins.filter(function(a) {
+                        return state.deletedAdminIds.indexOf(a.id) === -1 &&
+                               state.deletedAdminIds.indexOf(String(a.username || '').toLowerCase()) === -1;
+                    });
+                    saveAdmins();
+                }
 
                 var logMap = {};
                 remoteLogs.forEach(function(r) {
@@ -2715,14 +3115,30 @@ notify pgrst, 'reload schema';</pre>
                 remoteLogs.forEach(function(r) { if (r && r.id) remoteLogIds[r.id] = true; });
                 var newLogsOnlyPayload = logPayload.filter(function(l) { return !remoteLogIds[l.id]; });
 
+                var filteredAdmPayload = admPayload.filter(function(a) {
+                    return state.deletedAdminIds.indexOf(a.id) === -1 &&
+                           state.deletedAdminIds.indexOf(String(a.username || '').toLowerCase()) === -1;
+                });
+                state.deletedEmployeeIds = [];
+                state.deletedAdminIds = [];
+                saveDeletedTombstones();
+
                 return Promise.all([
                     (state.currentAdmin && empPayload.length) ? supabaseRequest('colaboradores?on_conflict=id', 'POST', empPayload, upsertHeader) : Promise.resolve(),
-                    (state.currentAdmin && admPayload.length) ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', admPayload, upsertHeader) : Promise.resolve(),
+                    (state.currentAdmin && filteredAdmPayload.length) ? supabaseRequest('usuarios_admin?on_conflict=id', 'POST', filteredAdmPayload, upsertHeader) : Promise.resolve(),
                     newLogsOnlyPayload.length ? supabaseRequest('registros_asistencia?on_conflict=id', 'POST', newLogsOnlyPayload, insertOnlyHeader) : Promise.resolve()
                 ]);
             }).then(function() {
                 populateEmployeeDropdowns();
                 renderRecentLogs();
+                if (state.authenticatedRecordEmployeeId) {
+                    var authEmp = state.employees.find(function(e) { return e.id === state.authenticatedRecordEmployeeId; });
+                    if (authEmp) {
+                        renderAuthenticatedEmployeeRecords(authEmp);
+                    } else {
+                        logoutMyRecordsSession(true);
+                    }
+                }
                 if (state.currentAdmin) {
                     renderAdminEmployeesTable();
                     renderReportsTable();
