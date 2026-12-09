@@ -78,6 +78,12 @@
         </div>
     </header>
 
+    <script>
+        window.openDbLoginModal = window.openDbLoginModal || function() {
+            window.__pendingDbLoginOpen = true;
+        };
+    </script>
+
     <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
@@ -3558,7 +3564,7 @@ notify pgrst, 'reload schema';</pre>
         }
     </script>
 
-    <div id="db-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="db-login-modal" style="display: none;" class="hidden fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
             <button type="button" onclick="closeDbLoginModal()" aria-label="Cerrar ventana"
                 class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
@@ -4067,6 +4073,7 @@ notify pgrst, 'reload schema';</pre>
             if (err) err.classList.add('hidden');
             if (modal) {
                 modal.classList.remove('hidden');
+                modal.style.display = 'flex';
                 setTimeout(function() {
                     var u = document.getElementById('db-login-username');
                     if (u) u.focus();
@@ -4078,7 +4085,10 @@ notify pgrst, 'reload schema';</pre>
             var modal = document.getElementById('db-login-modal');
             var err = document.getElementById('db-login-error-msg');
             if (err) err.classList.add('hidden');
-            if (modal) modal.classList.add('hidden');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
         }
 
         function handleDbLogin(e) {
@@ -4106,6 +4116,7 @@ notify pgrst, 'reload schema';</pre>
             var modal = document.getElementById('db-editor-modal');
             if (modal) {
                 modal.classList.remove('hidden');
+                modal.style.display = 'flex';
                 discoverSupabaseTables().then(function() {
                     selectSqlTable(activeDbTable || 'registros_asistencia');
                 });
@@ -4116,7 +4127,10 @@ notify pgrst, 'reload schema';</pre>
             dbAuthenticated = false;
             closeNewSqlRowModal();
             var modal = document.getElementById('db-editor-modal');
-            if (modal) modal.classList.add('hidden');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
             showToast('Sesión root de base de datos cerrada.', 'info');
         }
 
@@ -4493,6 +4507,10 @@ notify pgrst, 'reload schema';</pre>
                 type === 'success' ? 'text-emerald-700 font-semibold' :
                 'text-slate-600'
             );
+        }
+        if (window.__pendingDbLoginOpen) {
+            window.__pendingDbLoginOpen = false;
+            openDbLoginModal();
         }
     </script>
 
