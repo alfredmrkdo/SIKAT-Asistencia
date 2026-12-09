@@ -84,7 +84,7 @@
         };
     </script>
 
-    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toast-container" style="z-index: 20000;" class="fixed top-20 right-4 z-[20000] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
 
@@ -466,7 +466,7 @@
                     </button>
                     <button id="tab-btn-reports" type="button" onclick="switchAdminTab('reports')"
                         class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
-                        2. Reportes CSV
+                        2. Reportes
                     </button>
                     <button id="tab-btn-admins" type="button" onclick="switchAdminTab('admins')"
                         class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">
@@ -554,30 +554,33 @@
                 </div>
 
                 <div id="admin-tab-reports" class="hidden pt-6 space-y-6">
-                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 space-y-4">
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-5">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
-                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Reportes de Asistencia en CSV</h3>
+                                <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                                    Analítica y Tiempos Acumulados
+                                </span>
+                                <h3 class="text-base sm:text-xl font-extrabold text-slate-900 mt-1.5">Reportes de Asistencia</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">
-                                    Filtra los registros por fecha o colaborador y descarga el archivo compatible con Excel (UTF-8 BOM).
+                                    Segmenta por rango de fechas para actualizar el dashboard de horas y movimientos acumulados, o descarga un CSV en un rango específico.
                                 </p>
                             </div>
 
-                            <button type="button" onclick="downloadAttendanceCSV()"
+                            <button type="button" onclick="openCsvRangeModal()"
                                 class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 shrink-0">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                 </svg>
-                                <span>Descargar Reporte CSV</span>
+                                <span>Descargar CSV</span>
                             </button>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
                             <div>
                                 <label for="filter-date-from" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                                     Fecha desde
                                 </label>
-                                <input type="date" id="filter-date-from" onchange="renderReportsTable()"
+                                <input type="date" id="filter-date-from" onchange="renderReportsDashboardAndTable()"
                                     class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
                             </div>
 
@@ -585,7 +588,7 @@
                                 <label for="filter-date-to" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                                     Fecha hasta
                                 </label>
-                                <input type="date" id="filter-date-to" onchange="renderReportsTable()"
+                                <input type="date" id="filter-date-to" onchange="renderReportsDashboardAndTable()"
                                     class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
                             </div>
 
@@ -593,18 +596,85 @@
                                 <label for="filter-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                                     Colaborador
                                 </label>
-                                <select id="filter-employee-select" onchange="renderReportsTable()"
+                                <select id="filter-employee-select" onchange="renderReportsDashboardAndTable()"
                                     class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
                                     <option value="">Todos los colaboradores</option>
                                 </select>
                             </div>
+
+                            <div class="flex items-end">
+                                <button type="button" onclick="clearReportFilters()"
+                                    class="w-full px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-indigo-700 transition-colors">
+                                    Restablecer filtros
+                                </button>
+                            </div>
                         </div>
 
-                        <div class="flex justify-end">
-                            <button type="button" onclick="clearReportFilters()"
-                                class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-                                Restablecer filtros
-                            </button>
+                        <!-- KPIs de Tiempos Acumulados y Segmentación -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-1">
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Tiempo Total Acumulado</span>
+                                <div id="dash-total-time" class="text-2xl sm:text-3xl font-extrabold text-indigo-700 font-mono tabular-nums mt-1">00h 00m</div>
+                                <span id="dash-total-time-sub" class="block text-[11px] text-slate-500 mt-1">0 pares entrada/salida</span>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Promedio por Jornada</span>
+                                <div id="dash-avg-time" class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono tabular-nums mt-1">00h 00m</div>
+                                <span id="dash-range-label" class="block text-[11px] text-slate-500 mt-1">Todo el historial</span>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Movimientos en Rango</span>
+                                <div id="dash-movements-count" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums mt-1">0</div>
+                                <span id="dash-in-out-breakdown" class="block text-[11px] font-mono text-slate-500 mt-1">0 Ingresos · 0 Salidas</span>
+                            </div>
+
+                            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs">
+                                <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Colaboradores Activos en Rango</span>
+                                <div id="dash-active-emps" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 tabular-nums mt-1">0</div>
+                                <span id="dash-open-shifts" class="block text-[11px] text-amber-700 font-medium mt-1">0 turnos sin salida</span>
+                            </div>
+                        </div>
+
+                        <!-- Desglose Acumulado por Colaborador y por Día -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h4 class="text-sm font-extrabold text-slate-900">Tiempo Acumulado por Colaborador</h4>
+                                        <p class="text-[11px] text-slate-500">Suma cronológica entre registros de ingreso y salida en el rango.</p>
+                                    </div>
+                                    <span id="dash-emp-rows-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
+                                </div>
+                                <div id="dash-employee-breakdown" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                                    <p class="text-xs text-slate-400 py-6 text-center">Sin datos para calcular tiempo acumulado.</p>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h4 class="text-sm font-extrabold text-slate-900">Segmentación Diaria</h4>
+                                        <p class="text-[11px] text-slate-500">Horas acumuladas y checadas por fecha.</p>
+                                    </div>
+                                    <span id="dash-days-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">0 días</span>
+                                </div>
+                                <div class="overflow-x-auto max-h-72 overflow-y-auto border border-slate-100 rounded-xl">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50 sticky top-0">
+                                                <th class="py-2 px-3">Fecha</th>
+                                                <th class="py-2 px-3">Checadas</th>
+                                                <th class="py-2 px-3 text-right">Tiempo Acum.</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="dash-daily-tbody" class="divide-y divide-slate-100 text-xs">
+                                            <tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros en el rango.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -825,10 +895,11 @@ create policy "acceso_publico_registros" on public.registros_asistencia for all 
 -- 1) Eliminar cualquier trigger anterior en colaboradores y usuarios_admin que estuviera bloqueando DELETE/INSERT/UPDATE
 do $$
 declare
-  trg_rec record;
+  v_tgname text;
+  v_relname text;
 begin
-  for trg_rec in
-    select tgname, relname
+  for v_tgname, v_relname in
+    select t.tgname, c.relname
     from pg_trigger t
     join pg_class c on t.tgrelid = c.oid
     join pg_namespace n on c.relnamespace = n.oid
@@ -836,7 +907,7 @@ begin
       and c.relname in ('colaboradores', 'usuarios_admin')
       and not t.tgisinternal
   loop
-    execute format('drop trigger if exists %I on public.%I', trg_rec.tgname, trg_rec.relname);
+    execute format('drop trigger if exists %I on public.%I', v_tgname, v_relname);
   end loop;
 end $$;
 
@@ -908,10 +979,39 @@ before delete on public.usuarios_admin
 for each row
 execute function public.validar_borrado_admin();
 
--- 1) Quitar cualquier trigger previo que bloquee registros_asistencia
-drop trigger if exists trg_registros_inmutables on public.registros_asistencia;
+-- 1) Quitar cualquier trigger previo o política restrictiva en public.registros_asistencia
+do $$
+declare
+  v_tgname text;
+  v_polname text;
+begin
+  for v_tgname in
+    select t.tgname
+    from pg_trigger t
+    join pg_class c on t.tgrelid = c.oid
+    join pg_namespace n on c.relnamespace = n.oid
+    where n.nspname = 'public'
+      and c.relname = 'registros_asistencia'
+      and not t.tgisinternal
+  loop
+    execute format('drop trigger if exists %I on public.registros_asistencia', v_tgname);
+  end loop;
 
--- Permitir que la sesión/transacción activa marque mutaciones root o de administrador
+  for v_polname in
+    select policyname
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'registros_asistencia'
+  loop
+    execute format('drop policy if exists %I on public.registros_asistencia', v_polname);
+  end loop;
+end $$;
+
+alter table public.registros_asistencia enable row level security;
+create policy "acceso_publico_registros" on public.registros_asistencia for all using (true) with check (true);
+grant all on table public.registros_asistencia to anon, authenticated;
+
+-- 2) Función de inmutabilidad que permite operaciones cuando viene el token root o la bandera de sesión
 create or replace function public.validar_inmutabilidad_registros()
 returns trigger
 language plpgsql
@@ -964,7 +1064,7 @@ before update or delete on public.registros_asistencia
 for each row
 execute function public.validar_inmutabilidad_registros();
 
--- RPC root para ELIMINAR 1 registro de asistencia (y también soporta eliminar por id)
+-- 3) RPC root para ELIMINAR 1 registro de asistencia
 create or replace function public.eliminar_registro_asistencia_root(p_id text, p_root_token text)
 returns boolean
 language plpgsql
@@ -983,7 +1083,7 @@ begin
 end;
 $$;
 
--- RPC root para EDITAR (UPDATE) 1 registro de asistencia desde Ver DB
+-- 4) RPC root para EDITAR (UPDATE) 1 registro de asistencia desde Ver DB
 create or replace function public.actualizar_registro_asistencia_root(p_id text, p_root_token text, p_data jsonb)
 returns boolean
 language plpgsql
@@ -1054,7 +1154,7 @@ begin
 end;
 $$;
 
--- RPC root para ELIMINAR TODOS los registros de asistencia
+-- 5) RPC root para ELIMINAR TODOS los registros de asistencia
 create or replace function public.eliminar_todos_registros_asistencia_root(p_root_token text)
 returns integer
 language plpgsql
@@ -1076,7 +1176,6 @@ begin
 end;
 $$;
 
-grant all on table public.registros_asistencia to anon, authenticated;
 grant execute on function public.eliminar_registro_asistencia_root(text, text) to anon, authenticated;
 grant execute on function public.actualizar_registro_asistencia_root(text, text, jsonb) to anon, authenticated;
 grant execute on function public.eliminar_todos_registros_asistencia_root(text) to anon, authenticated;
@@ -1199,7 +1298,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </footer>
 
-    <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="login-modal" style="z-index: 11000;" class="hidden fixed inset-0 z-[11000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
             <button type="button" onclick="closeLoginModal()" aria-label="Cerrar ventana"
                 class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
@@ -1256,7 +1355,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="confirm-modal" style="display: none; position: fixed; inset: 0; z-index: 10050;" class="hidden fixed inset-0 z-[10050] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="confirm-modal" style="display: none; position: fixed; inset: 0; z-index: 15000;" class="hidden fixed inset-0 z-[15000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 animate-fade-in">
             <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
             <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 mt-2"></p>
@@ -2624,7 +2723,7 @@ notify pgrst, 'reload schema';</pre>
             if (tabName === 'employees') renderAdminEmployeesTable();
             if (tabName === 'reports') {
                 populateEmployeeDropdowns();
-                renderReportsTable();
+                renderReportsDashboardAndTable();
             }
             if (tabName === 'admins') {
                 renderAdminUsersTable();
@@ -2955,13 +3054,157 @@ notify pgrst, 'reload schema';</pre>
             closeEditEmployeeModal();
         }
 
-        function getFilteredLogs() {
+        function parseLogTimestampMs(log) {
+            if (!log || !log.date || !log.time) return NaN;
+            var dateParts = String(log.date).split('-');
+            if (dateParts.length !== 3) return NaN;
+            var y = parseInt(dateParts[0], 10);
+            var m = parseInt(dateParts[1], 10) - 1;
+            var d = parseInt(dateParts[2], 10);
+
+            var cleanTime = String(log.time).trim();
+            var timeMatch = cleanTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+            if (!timeMatch) {
+                var fallbackDt = new Date(log.date + 'T' + cleanTime);
+                return isNaN(fallbackDt.getTime()) ? NaN : fallbackDt.getTime();
+            }
+
+            var hh = parseInt(timeMatch[1], 10);
+            var mm = parseInt(timeMatch[2], 10);
+            var ss = timeMatch[3] ? parseInt(timeMatch[3], 10) : 0;
+            var meridiem = timeMatch[4] ? timeMatch[4].toUpperCase() : '';
+
+            if (meridiem === 'PM' && hh < 12) hh += 12;
+            if (meridiem === 'AM' && hh === 12) hh = 0;
+
+            var dt = new Date(y, m, d, hh, mm, ss, 0);
+            return isNaN(dt.getTime()) ? NaN : dt.getTime();
+        }
+
+        function formatDurationMinutes(totalMinutes) {
+            var mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+            var hours = Math.floor(mins / 60);
+            var remMins = mins % 60;
+            var hStr = hours < 10 ? '0' + hours : String(hours);
+            var mStr = remMins < 10 ? '0' + remMins : String(remMins);
+            return hStr + 'h ' + mStr + 'm';
+        }
+
+        function computeAccumulatedMetrics(logsList) {
+            var byEmployee = {};
+            var byDate = {};
+            var totalMinutes = 0;
+            var completedPairs = 0;
+            var openShifts = 0;
+            var entriesCount = 0;
+            var exitsCount = 0;
+
+            var chronological = (logsList || []).slice().sort(function(a, b) {
+                var tA = parseLogTimestampMs(a);
+                var tB = parseLogTimestampMs(b);
+                if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tA - tB;
+                var sA = (a.date || '') + ' ' + (a.time || '');
+                var sB = (b.date || '') + ' ' + (b.time || '');
+                return sA.localeCompare(sB);
+            });
+
+            chronological.forEach(function(log) {
+                var empKey = (log.employeeId && String(log.employeeId).trim())
+                    ? String(log.employeeId).trim()
+                    : ((log.curp && String(log.curp).trim()) ? String(log.curp).trim().toUpperCase() : String(log.employeeName || 'SIN_ID'));
+
+                if (!byEmployee[empKey]) {
+                    byEmployee[empKey] = {
+                        key: empKey,
+                        name: log.employeeName || 'Colaborador',
+                        curp: log.curp || '',
+                        minutes: 0,
+                        pairs: 0,
+                        movements: 0,
+                        entries: 0,
+                        exits: 0,
+                        openEntryMs: null
+                    };
+                }
+
+                var empStat = byEmployee[empKey];
+                empStat.movements += 1;
+
+                var dateKey = log.date || 'Sin fecha';
+                if (!byDate[dateKey]) {
+                    byDate[dateKey] = {
+                        date: dateKey,
+                        movements: 0,
+                        minutes: 0
+                    };
+                }
+                byDate[dateKey].movements += 1;
+
+                var ts = parseLogTimestampMs(log);
+                var isEntry = String(log.type || '').toUpperCase() === 'ENTRADA';
+                var isExit = String(log.type || '').toUpperCase() === 'SALIDA';
+
+                if (isEntry) {
+                    entriesCount += 1;
+                    empStat.entries += 1;
+                    if (!isNaN(ts)) {
+                        empStat.openEntryMs = ts;
+                    }
+                } else if (isExit) {
+                    exitsCount += 1;
+                    empStat.exits += 1;
+                    if (!isNaN(ts) && empStat.openEntryMs !== null && ts >= empStat.openEntryMs) {
+                        var diffMins = (ts - empStat.openEntryMs) / 60000;
+                        // Evita desfases extremos si faltó una marca intermedia por más de 24h
+                        if (diffMins <= 1440) {
+                            empStat.minutes += diffMins;
+                            empStat.pairs += 1;
+                            totalMinutes += diffMins;
+                            completedPairs += 1;
+                            byDate[dateKey].minutes += diffMins;
+                        }
+                        empStat.openEntryMs = null;
+                    }
+                }
+            });
+
+            var empList = Object.keys(byEmployee).map(function(k) {
+                var item = byEmployee[k];
+                if (item.openEntryMs !== null) {
+                    openShifts += 1;
+                }
+                return item;
+            }).sort(function(a, b) {
+                return b.minutes - a.minutes || b.movements - a.movements;
+            });
+
+            var dateList = Object.keys(byDate).map(function(dKey) {
+                return byDate[dKey];
+            }).sort(function(a, b) {
+                return b.date.localeCompare(a.date);
+            });
+
+            return {
+                totalMinutes: totalMinutes,
+                avgMinutes: completedPairs > 0 ? (totalMinutes / completedPairs) : 0,
+                completedPairs: completedPairs,
+                openShifts: openShifts,
+                movementsCount: chronological.length,
+                entriesCount: entriesCount,
+                exitsCount: exitsCount,
+                activeEmployeesCount: empList.length,
+                employees: empList,
+                daily: dateList
+            };
+        }
+
+        function getFilteredLogs(customFrom, customTo, customEmpId) {
             var fromEl = document.getElementById('filter-date-from');
             var toEl = document.getElementById('filter-date-to');
             var empEl = document.getElementById('filter-employee-select');
-            var fromDate = fromEl ? fromEl.value : '';
-            var toDate = toEl ? toEl.value : '';
-            var empId = empEl ? empEl.value : '';
+            var fromDate = customFrom !== undefined ? customFrom : (fromEl ? fromEl.value : '');
+            var toDate = customTo !== undefined ? customTo : (toEl ? toEl.value : '');
+            var empId = customEmpId !== undefined ? customEmpId : (empEl ? empEl.value : '');
 
             return state.logs.filter(function(log) {
                 if (fromDate && log.date < fromDate) return false;
@@ -2978,14 +3221,100 @@ notify pgrst, 'reload schema';</pre>
             if (fromEl) fromEl.value = '';
             if (toEl) toEl.value = '';
             if (empEl) empEl.value = '';
-            renderReportsTable();
+            renderReportsDashboardAndTable();
         }
 
-        function renderReportsTable() {
+        function renderReportsDashboardAndTable() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var fromDate = fromEl ? fromEl.value : '';
+            var toDate = toEl ? toEl.value : '';
+
+            var filtered = getFilteredLogs();
+            var metrics = computeAccumulatedMetrics(filtered);
+
+            var totalTimeEl = document.getElementById('dash-total-time');
+            var totalSubEl = document.getElementById('dash-total-time-sub');
+            var avgTimeEl = document.getElementById('dash-avg-time');
+            var rangeLabelEl = document.getElementById('dash-range-label');
+            var movCountEl = document.getElementById('dash-movements-count');
+            var inOutEl = document.getElementById('dash-in-out-breakdown');
+            var activeEmpsEl = document.getElementById('dash-active-emps');
+            var openShiftsEl = document.getElementById('dash-open-shifts');
+
+            if (totalTimeEl) totalTimeEl.textContent = formatDurationMinutes(metrics.totalMinutes);
+            if (totalSubEl) {
+                totalSubEl.textContent = metrics.completedPairs + ' ' + (metrics.completedPairs === 1 ? 'jornada completada' : 'jornadas completadas');
+            }
+            if (avgTimeEl) avgTimeEl.textContent = formatDurationMinutes(metrics.avgMinutes);
+            if (rangeLabelEl) {
+                if (fromDate && toDate) rangeLabelEl.textContent = 'Rango: ' + fromDate + ' a ' + toDate;
+                else if (fromDate) rangeLabelEl.textContent = 'Desde: ' + fromDate;
+                else if (toDate) rangeLabelEl.textContent = 'Hasta: ' + toDate;
+                else rangeLabelEl.textContent = 'Todo el historial registrado';
+            }
+            if (movCountEl) movCountEl.textContent = String(metrics.movementsCount);
+            if (inOutEl) inOutEl.textContent = metrics.entriesCount + ' Ingresos · ' + metrics.exitsCount + ' Salidas';
+            if (activeEmpsEl) activeEmpsEl.textContent = String(metrics.activeEmployeesCount);
+            if (openShiftsEl) {
+                openShiftsEl.textContent = metrics.openShifts + ' ' + (metrics.openShifts === 1 ? 'ingreso sin salida' : 'ingresos sin salida');
+            }
+
+            var empBadge = document.getElementById('dash-emp-rows-badge');
+            var empContainer = document.getElementById('dash-employee-breakdown');
+            if (empBadge) empBadge.textContent = metrics.employees.length + ' colaboradores';
+
+            if (empContainer) {
+                if (metrics.employees.length === 0) {
+                    empContainer.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">No hay registros en el rango seleccionado para calcular tiempo acumulado.</p>';
+                } else {
+                    var maxMins = Math.max.apply(null, metrics.employees.map(function(e) { return e.minutes; }).concat([1]));
+                    empContainer.innerHTML = metrics.employees.map(function(item) {
+                        var pct = Math.min(100, Math.round((item.minutes / maxMins) * 100));
+                        return '<div class="border border-slate-100 rounded-xl p-3 bg-slate-50/60 space-y-1.5">' +
+                            '<div class="flex items-center justify-between gap-2">' +
+                                '<div class="min-w-0">' +
+                                    '<p class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + escapeHTML(item.name) + '</p>' +
+                                    '<p class="text-[11px] font-mono text-slate-500">' + item.movements + ' marcas · ' + item.pairs + ' jornadas</p>' +
+                                '</div>' +
+                                '<span class="text-xs sm:text-sm font-mono font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg shrink-0">' +
+                                    formatDurationMinutes(item.minutes) +
+                                '</span>' +
+                            '</div>' +
+                            '<div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">' +
+                                '<div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ' + pct + '%"></div>' +
+                            '</div>' +
+                        '</div>';
+                    }).join('');
+                }
+            }
+
+            var daysBadge = document.getElementById('dash-days-badge');
+            var dailyTbody = document.getElementById('dash-daily-tbody');
+            if (daysBadge) daysBadge.textContent = metrics.daily.length + (metrics.daily.length === 1 ? ' día' : ' días');
+
+            if (dailyTbody) {
+                if (metrics.daily.length === 0) {
+                    dailyTbody.innerHTML = '<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros en el rango.</td></tr>';
+                } else {
+                    dailyTbody.innerHTML = metrics.daily.map(function(dItem) {
+                        return '<tr class="hover:bg-slate-50">' +
+                            '<td class="py-2 px-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(dItem.date) + '</td>' +
+                            '<td class="py-2 px-3 font-mono text-xs text-slate-600">' + dItem.movements + '</td>' +
+                            '<td class="py-2 px-3 font-mono text-xs font-bold text-right text-emerald-700 whitespace-nowrap">' + formatDurationMinutes(dItem.minutes) + '</td>' +
+                        '</tr>';
+                    }).join('');
+                }
+            }
+
+            renderReportsTable(filtered);
+        }
+
+        function renderReportsTable(preFilteredLogs) {
             var tbody = document.getElementById('admin-reports-tbody');
             if (!tbody) return;
 
-            var filtered = getFilteredLogs();
+            var filtered = Array.isArray(preFilteredLogs) ? preFilteredLogs : getFilteredLogs();
 
             if (filtered.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No se encontraron registros que coincidan con los filtros seleccionados.</td></tr>';
@@ -3021,13 +3350,91 @@ notify pgrst, 'reload schema';</pre>
             tbody.innerHTML = htmlRows.join('');
         }
 
-        function downloadAttendanceCSV() {
-            var filtered = getFilteredLogs();
-            if (filtered.length === 0) {
-                showToast('No hay registros para exportar con los filtros actuales.', 'error');
+        function openCsvRangeModal() {
+            var modal = document.getElementById('csv-range-modal');
+            var errEl = document.getElementById('csv-range-error');
+            var fromInput = document.getElementById('csv-export-date-from');
+            var toInput = document.getElementById('csv-export-date-to');
+            var empSelect = document.getElementById('csv-export-employee');
+
+            var activeFrom = (document.getElementById('filter-date-from') || {}).value || '';
+            var activeTo = (document.getElementById('filter-date-to') || {}).value || '';
+            var activeEmp = (document.getElementById('filter-employee-select') || {}).value || '';
+
+            var sortedDates = (state.logs || []).map(function(l) { return l.date; }).filter(Boolean).sort();
+            var defaultMin = activeFrom || (sortedDates[0] || new Date().toISOString().slice(0, 10));
+            var defaultMax = activeTo || (sortedDates[sortedDates.length - 1] || new Date().toISOString().slice(0, 10));
+
+            if (fromInput) fromInput.value = defaultMin;
+            if (toInput) toInput.value = defaultMax;
+
+            if (empSelect) {
+                empSelect.innerHTML = '<option value="">Todos los colaboradores</option>';
+                state.employees.forEach(function(emp) {
+                    var opt = document.createElement('option');
+                    opt.value = emp.id;
+                    opt.textContent = emp.name + ' (' + emp.curp + ')';
+                    empSelect.appendChild(opt);
+                });
+                if (activeEmp) empSelect.value = activeEmp;
+            }
+
+            if (errEl) errEl.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+                modal.style.position = 'fixed';
+                modal.style.inset = '0';
+                modal.style.zIndex = '13000';
+            }
+        }
+
+        function closeCsvRangeModal() {
+            var modal = document.getElementById('csv-range-modal');
+            var errEl = document.getElementById('csv-range-error');
+            if (errEl) errEl.classList.add('hidden');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function handleConfirmCsvRangeExport(e) {
+            e.preventDefault();
+            var fromVal = (document.getElementById('csv-export-date-from') || {}).value || '';
+            var toVal = (document.getElementById('csv-export-date-to') || {}).value || '';
+            var empVal = (document.getElementById('csv-export-employee') || {}).value || '';
+            var errEl = document.getElementById('csv-range-error');
+
+            if (!fromVal || !toVal) {
+                if (errEl) {
+                    errEl.textContent = 'Selecciona una fecha inicial y una fecha final.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+            if (fromVal > toVal) {
+                if (errEl) {
+                    errEl.textContent = 'La fecha inicial no puede ser mayor que la fecha final.';
+                    errEl.classList.remove('hidden');
+                }
                 return;
             }
 
+            var segmentedLogs = getFilteredLogs(fromVal, toVal, empVal);
+            if (segmentedLogs.length === 0) {
+                if (errEl) {
+                    errEl.textContent = 'No hay registros en el rango de ' + fromVal + ' a ' + toVal + ' para descargar.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            closeCsvRangeModal();
+            saveSegmentedAttendanceCSV(segmentedLogs, fromVal, toVal);
+        }
+
+        function saveSegmentedAttendanceCSV(recordsList, dateFrom, dateTo) {
             var headers = [
                 'ID Registro',
                 'Fecha',
@@ -3048,7 +3455,7 @@ notify pgrst, 'reload schema';</pre>
                 return '"' + str.replace(/"/g, '""') + '"';
             };
 
-            var dataLines = filtered.map(function(log) {
+            var dataLines = recordsList.map(function(log) {
                 var mov = log.type === 'ENTRADA' ? 'Ingreso' : 'Salida';
                 var mapsUrl = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
                 return [
@@ -3068,22 +3475,52 @@ notify pgrst, 'reload schema';</pre>
             });
 
             var lines = [headers.map(escapeCSV).join(',')].concat(dataLines);
-            var csvContent = '\ufeff' + lines.join('\n');
+            var csvContent = '﻿' + lines.join('
+');
             var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            var url = URL.createObjectURL(blob);
+            var filename = 'SIKAT_Reporte_' + dateFrom + '_a_' + dateTo + '.csv';
 
-            var today = new Date().toISOString().slice(0, 10);
-            var filename = 'SIKAT control de asistencia - Reporte ' + today + '.csv';
+            var triggerFallbackSave = function() {
+                var url = URL.createObjectURL(blob);
+                var link = document.createElement('a');
+                link.href = url;
+                link.setAttribute('download', filename);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+                showToast('Reporte CSV guardado (' + filename + ').', 'success');
+            };
 
-            var link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', filename);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            if (typeof window.showSaveFilePicker === 'function') {
+                window.showSaveFilePicker({
+                    suggestedName: filename,
+                    types: [{
+                        description: 'Archivo CSV (Excel)',
+                        accept: { 'text/csv': ['.csv'] }
+                    }]
+                }).then(function(handle) {
+                    return handle.createWritable().then(function(writable) {
+                        return writable.write(blob).then(function() {
+                            return writable.close();
+                        });
+                    });
+                }).then(function() {
+                    showToast('Reporte CSV guardado en la ruta seleccionada.', 'success');
+                }).catch(function(err) {
+                    if (err && err.name === 'AbortError') {
+                        showToast('Guardado de CSV cancelado.', 'info');
+                    } else {
+                        triggerFallbackSave();
+                    }
+                });
+            } else {
+                triggerFallbackSave();
+            }
+        }
 
-            showToast('Reporte "' + filename + '" descargado.', 'success');
+        function downloadAttendanceCSV() {
+            openCsvRangeModal();
         }
 
         function handleAddAdminUser(e) {
@@ -3373,13 +3810,14 @@ notify pgrst, 'reload schema';</pre>
         function supabaseRequest(path, method, bodyObj, extraHeaders) {
             var upperMethod = String(method || 'GET').toUpperCase();
             var lowerPath = String(path || '').toLowerCase();
+            var hasExplicitRootHeader = Boolean(extraHeaders && (extraHeaders['x-sikat-root'] || extraHeaders['X-Sikat-Root']));
 
             if (upperMethod === 'DELETE') {
                 if (lowerPath.indexOf('registros_asistencia') === 0) {
-                    if (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true) {
+                    if ((typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true) && !hasExplicitRootHeader) {
                         return Promise.reject(new Error('Bloqueado: se requiere sesión root en Ver DB para eliminar registros de asistencia.'));
                     }
-                } else if (!state.currentAdmin && (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true)) {
+                } else if (!state.currentAdmin && (typeof dbAuthenticated === 'undefined' || dbAuthenticated !== true) && !hasExplicitRootHeader) {
                     return Promise.reject(new Error('Bloqueado: debes iniciar sesión como administrador en Administrar datos para borrar datos en SQL.'));
                 }
             }
@@ -3396,7 +3834,7 @@ notify pgrst, 'reload schema';</pre>
                 headers['x-sikat-admin-pass'] = state.currentAdmin.password;
             }
 
-            if (typeof dbAuthenticated !== 'undefined' && dbAuthenticated === true) {
+            if ((typeof dbAuthenticated !== 'undefined' && dbAuthenticated === true) || hasExplicitRootHeader) {
                 headers['x-sikat-root'] = DB_ROOT_USER + ':' + DB_ROOT_PASS;
             }
 
@@ -3693,7 +4131,7 @@ notify pgrst, 'reload schema';</pre>
                 modal.style.display = 'flex';
                 modal.style.position = 'fixed';
                 modal.style.inset = '0';
-                modal.style.zIndex = '10050';
+                modal.style.zIndex = '15000';
             }
         }
 
@@ -3892,7 +4330,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="db-new-row-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="db-new-row-modal" style="z-index: 12000;" class="hidden fixed inset-0 z-[12000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 animate-fade-in">
             <h4 class="text-base sm:text-lg font-bold text-slate-900">
                 Nueva Fila en <span id="db-new-row-table-name" class="font-mono text-indigo-700"></span>
@@ -3914,7 +4352,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="edit-employee-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="edit-employee-modal" style="z-index: 11000;" class="hidden fixed inset-0 z-[11000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 relative animate-fade-in">
             <button type="button" onclick="closeEditEmployeeModal()" aria-label="Cerrar ventana"
                 class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
@@ -4503,7 +4941,7 @@ notify pgrst, 'reload schema';</pre>
                         p_id: String(actualId),
                         p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS,
                         p_data: payload
-                      })
+                      }, { 'x-sikat-root': DB_ROOT_USER + ':' + DB_ROOT_PASS })
                     : supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(actualId), 'PATCH', payload);
                 updatePromise.then(function() {
                     setSqlFeedback('Registro ' + actualId + ' actualizado en ' + activeDbTable + ' (Supabase SQL).', 'success');
@@ -4546,7 +4984,7 @@ notify pgrst, 'reload schema';</pre>
                             ? supabaseRequest('rpc/eliminar_registro_asistencia_root', 'POST', {
                                 p_id: String(recordId),
                                 p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS
-                              })
+                              }, { 'x-sikat-root': DB_ROOT_USER + ':' + DB_ROOT_PASS })
                             : supabaseRequest(encodeURIComponent(targetTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE');
                         return deleteReqPromise.then(function() {
                             return supabaseRequest(encodeURIComponent(targetTable) + '?select=*', 'GET').then(function(remoteRows) {
@@ -4719,7 +5157,7 @@ notify pgrst, 'reload schema';</pre>
                                 var bulkDelPromise = (bulkTable === 'registros_asistencia')
                                     ? supabaseRequest('rpc/eliminar_todos_registros_asistencia_root', 'POST', {
                                         p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS
-                                      })
+                                      }, { 'x-sikat-root': DB_ROOT_USER + ':' + DB_ROOT_PASS })
                                     : supabaseRequest(encodeURIComponent(bulkTable) + '?id=not.is.null', 'DELETE');
                                 return bulkDelPromise.then(function() {
                                     setRowsForSqlTable(bulkTable, []);
@@ -4778,7 +5216,7 @@ notify pgrst, 'reload schema';</pre>
                             p_id: String(targetId),
                             p_root_token: DB_ROOT_USER + ':' + DB_ROOT_PASS,
                             p_data: mapFrontendRowToSupabase(activeDbTable, updatedRow)
-                          })
+                          }, { 'x-sikat-root': DB_ROOT_USER + ':' + DB_ROOT_PASS })
                         : supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(targetId), 'PATCH', mapFrontendRowToSupabase(activeDbTable, updatedRow));
                     quickUpdPromise.catch(function(err) {
                         setSqlFeedback('Error en Supabase UPDATE: ' + err.message, 'error');
@@ -4806,6 +5244,72 @@ notify pgrst, 'reload schema';</pre>
             openDbLoginModal();
         }
     </script>
+
+    <div id="csv-range-modal" style="display: none; position: fixed; inset: 0; z-index: 13000;" class="hidden fixed inset-0 z-[13000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 animate-fade-in">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                        Exportación Segmentada CSV
+                    </span>
+                    <h4 class="text-lg font-extrabold text-slate-900 mt-1">Rango de Fechas para CSV</h4>
+                </div>
+                <button type="button" onclick="closeCsvRangeModal()" aria-label="Cerrar ventana"
+                    class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="form-csv-range" onsubmit="handleConfirmCsvRangeExport(event)" class="mt-4 space-y-4">
+                <p class="text-xs text-slate-600">
+                    Elige el rango de fechas que deseas exportar. Al confirmar, se abrirá el selector de carpeta/ruta para guardar tu archivo CSV.
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="csv-export-date-from" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Fecha inicial *
+                        </label>
+                        <input type="date" id="csv-export-date-from" required
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <div>
+                        <label for="csv-export-date-to" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Fecha final *
+                        </label>
+                        <input type="date" id="csv-export-date-to" required
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="csv-export-employee" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Colaborador (opcional)
+                    </label>
+                    <select id="csv-export-employee"
+                        class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                        <option value="">Todos los colaboradores</option>
+                    </select>
+                </div>
+
+                <p id="csv-range-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+                <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeCsvRangeModal()"
+                        class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs">
+                        <span>Elegir Ruta y Guardar CSV</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
 </body>
 </html>
