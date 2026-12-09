@@ -2666,6 +2666,7 @@ notify pgrst, 'reload schema';</pre>
                     '</td>' +
                     '<td class="py-3 px-4">' + statusBadge + '</td>' +
                     '<td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">' +
+                        (state.currentAdmin ? ('<button type="button" onclick="openEditEmployeeModal(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors">Editar</button>') : '') +
                         '<button type="button" onclick="toggleEmployeeStatus(\'' + escapeHTML(emp.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">' +
                             (emp.active ? 'Desactivar' : 'Activar') +
                         '</button>' +
@@ -2677,6 +2678,135 @@ notify pgrst, 'reload schema';</pre>
             });
 
             tbody.innerHTML = htmlRows.join('');
+        }
+
+        function openEditEmployeeModal(empId) {
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador en Administrar datos.', 'error');
+                return;
+            }
+            var emp = state.employees.find(function(e) { return e.id === empId; });
+            if (!emp) {
+                showToast('No se encontró el colaborador seleccionado.', 'error');
+                return;
+            }
+
+            document.getElementById('edit-emp-id').value = emp.id;
+            document.getElementById('edit-emp-name').value = emp.name || '';
+            document.getElementById('edit-emp-curp').value = emp.curp || '';
+            document.getElementById('edit-emp-phone').value = emp.phone || '';
+            document.getElementById('edit-emp-nss').value = emp.nss || '';
+            document.getElementById('edit-emp-code').value = emp.accessCode || generateRandomAccessCode();
+            document.getElementById('edit-emp-active').checked = emp.active !== false;
+
+            document.getElementById('edit-employee-modal').classList.remove('hidden');
+            setTimeout(function() {
+                var nameInput = document.getElementById('edit-emp-name');
+                if (nameInput) nameInput.focus();
+            }, 40);
+        }
+
+        function closeEditEmployeeModal() {
+            var modal = document.getElementById('edit-employee-modal');
+            if (modal) modal.classList.add('hidden');
+            var form = document.getElementById('form-edit-employee');
+            if (form) form.reset();
+        }
+
+        function handleSaveEditEmployee(e) {
+            e.preventDefault();
+            if (!state.currentAdmin) {
+                showToast('Acceso denegado: debes iniciar sesión como administrador.', 'error');
+                return;
+            }
+
+            var empId = document.getElementById('edit-emp-id').value.trim();
+            var name = document.getElementById('edit-emp-name').value.trim();
+            var curp = document.getElementById('edit-emp-curp').value.trim().toUpperCase();
+            var phone = document.getElementById('edit-emp-phone').value.trim();
+            var nss = document.getElementById('edit-emp-nss').value.trim();
+            var accessCode = document.getElementById('edit-emp-code').value.trim();
+            var active = document.getElementById('edit-emp-active').checked;
+
+            if (!name) {
+                showToast('Ingresa el nombre completo del colaborador.', 'error');
+                return;
+            }
+            if (!/^[A-Z0-9]{18}$/.test(curp)) {
+                showToast('La CURP debe tener exactamente 18 caracteres alfanuméricos.', 'error');
+                return;
+            }
+            if (!/^[0-9]{11}$/.test(nss)) {
+                showToast('El NSS debe contener exactamente 11 dígitos numéricos.', 'error');
+                return;
+            }
+            if (phone.length < 7) {
+                showToast('Ingresa un número de teléfono válido.', 'error');
+                return;
+            }
+            if (!/^[0-9]{4}$/.test(accessCode)) {
+                showToast('El código de WhatsApp debe tener 4 dígitos numéricos.', 'error');
+                return;
+            }
+
+            var duplicateCurp = state.employees.some(function(emp) {
+                return emp.id !== empId && emp.curp.toUpperCase() === curp;
+            });
+            if (duplicateCurp) {
+                showToast('Ya existe otro colaborador registrado con esa CURP.', 'error');
+                return;
+            }
+
+            var idx = state.employees.findIndex(function(emp) { return emp.id === empId; });
+            if (idx === -1) {
+                showToast('No se encontró el colaborador para actualizar.', 'error');
+                return;
+            }
+
+            var updatedEmp = Object.assign({}, state.employees[idx], {
+                name: name,
+                curp: curp,
+                phone: phone,
+                nss: nss,
+                accessCode: accessCode,
+                active: active
+            });
+
+            state.employees[idx] = updatedEmp;
+            saveEmployees();
+            renderAdminEmployeesTable();
+            populateEmployeeDropdowns();
+
+            if (state.selectedEmployee && state.selectedEmployee.id === empId) {
+                if (updatedEmp.active) {
+                    state.selectedEmployee = updatedEmp;
+                    var selectEl = document.getElementById('employee-select');
+                    if (selectEl) selectEl.value = updatedEmp.id;
+                    handleEmployeeSelect();
+                } else {
+                    clearSelectedEmployee();
+                }
+            }
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(empId), 'PATCH', {
+                    name: updatedEmp.name,
+                    curp: updatedEmp.curp,
+                    phone: updatedEmp.phone,
+                    nss: updatedEmp.nss,
+                    access_code: updatedEmp.accessCode,
+                    active: updatedEmp.active
+                }).then(function() {
+                    showToast('Datos de ' + updatedEmp.name + ' actualizados en el padrón y en Supabase.', 'success');
+                }).catch(function(err) {
+                    console.warn('Error al actualizar colaborador en Supabase:', err);
+                    showToast('Actualizado local; error en Supabase: ' + (err && err.message ? err.message : ''), 'error');
+                });
+            } else {
+                showToast('Datos de ' + updatedEmp.name + ' actualizados correctamente.', 'success');
+            }
+
+            closeEditEmployeeModal();
         }
 
         function getFilteredLogs() {
@@ -3485,25 +3615,29 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <div id="db-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-7xl w-full p-5 sm:p-7 my-auto max-h-[92vh] flex flex-col animate-fade-in">
+    <div id="db-editor-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-[1400px] w-full p-5 sm:p-6 my-auto max-h-[93vh] flex flex-col animate-fade-in">
             <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 shrink-0">
                 <div>
                     <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
                         ● Sesión SQL Activa (root)
                     </span>
                     <h3 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1.5">
-                        Editor Completo de Registros de Asistencia (SQL)
+                        Control Total de Base de Datos SQL — <span id="db-active-table-title" class="font-mono text-indigo-700">registros_asistencia</span>
                     </h3>
                     <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Modifica cualquier campo de los registros, guarda cambios en Supabase/Local o elimina filas directamente en SQL.
+                        Navega entre todas las tablas SQL (incluyendo nuevas tablas creadas en Supabase), edita filas, agrega registros o ejecuta sentencias SQL.
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="syncWithSupabase(true)"
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="discoverAndRefreshRootDb(true)"
                         class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors">
-                        Recargar / Sincronizar
+                        Detectar Tablas / Sincronizar
+                    </button>
+                    <button type="button" onclick="openNewSqlRowModal()"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">
+                        + Nueva Fila
                     </button>
                     <button type="button" onclick="closeDbEditorModal()"
                         class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
@@ -3512,46 +3646,172 @@ notify pgrst, 'reload schema';</pre>
                 </div>
             </div>
 
-            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3 shrink-0">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-700">
-                        Consola SQL Directa (SELECT / INSERT / UPDATE / DELETE en registros_asistencia)
-                    </span>
-                    <span id="db-records-count" class="text-xs font-semibold text-slate-600">0 registros</span>
+            <div class="mt-4 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- Columna lateral izquierda con todas las tablas SQL -->
+                <aside class="lg:col-span-3 bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 shrink-0">
+                        <div>
+                            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Tablas SQL</h4>
+                            <p class="text-[11px] text-slate-500">Esquema público y detectadas</p>
+                        </div>
+                        <span id="db-tables-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">0</span>
+                    </div>
+
+                    <div id="db-tables-sidebar-list" class="mt-3 space-y-1.5 overflow-y-auto flex-1 pr-0.5"></div>
+
+                    <div class="mt-3 pt-3 border-t border-slate-200 shrink-0 space-y-2">
+                        <label for="db-custom-table-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                            Agregar / Abrir tabla SQL
+                        </label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="db-custom-table-input" placeholder="Ej. turnos_extra"
+                                class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onclick="addOrSelectCustomSqlTable()"
+                                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+                                + Tabla
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Panel derecho de consola SQL y datos de la tabla seleccionada -->
+                <div class="lg:col-span-9 flex flex-col min-h-0 gap-3.5">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5 shrink-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="db-console-label" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+                                Consola SQL Directa — registros_asistencia
+                            </span>
+                            <span id="db-records-count" class="text-xs font-semibold text-slate-600">0 registros</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="sql-quick-command"
+                                placeholder="Ej. SELECT * FROM colaboradores; | DELETE FROM registros_asistencia WHERE id = '...'; | UPDATE ..."
+                                class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                            <button type="button" onclick="executeQuickSqlCommand()"
+                                class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap transition-colors">
+                                Ejecutar SQL
+                            </button>
+                        </div>
+                        <p id="sql-command-feedback" class="text-xs text-slate-500 font-mono truncate">
+                            Selecciona una tabla a la izquierda para inspeccionar, editar o eliminar registros.
+                        </p>
+                    </div>
+
+                    <div id="db-table-wrapper" class="overflow-auto border border-slate-200 rounded-xl flex-1 bg-white">
+                        <table id="db-dynamic-table" class="w-full text-left border-collapse min-w-[900px]">
+                            <thead id="db-dynamic-thead" class="sticky top-0 z-10"></thead>
+                            <tbody id="db-editor-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-2.5">
-                    <input type="text" id="sql-quick-command"
-                        placeholder="Ej. DELETE FROM registros_asistencia WHERE id = 'REG-...'; o UPDATE registros_asistencia SET type = 'SALIDA' WHERE id = 'REG-...';"
-                        class="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:ring-2 focus:ring-indigo-500">
-                    <button type="button" onclick="executeQuickSqlCommand()"
-                        class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap transition-colors">
-                        Ejecutar SQL
+            </div>
+        </div>
+    </div>
+
+    <div id="db-new-row-modal" class="hidden fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 animate-fade-in">
+            <h4 class="text-base sm:text-lg font-bold text-slate-900">
+                Nueva Fila en <span id="db-new-row-table-name" class="font-mono text-indigo-700"></span>
+            </h4>
+            <p class="text-xs text-slate-500 mt-0.5">Completa los campos para insertar el registro en la tabla seleccionada.</p>
+            <form id="form-db-new-row" onsubmit="handleCreateSqlRow(event)" class="mt-4 space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                <div id="db-new-row-fields" class="space-y-3"></div>
+                <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+                    <button type="button" onclick="closeNewSqlRowModal()"
+                        class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                        Insertar Registro
                     </button>
                 </div>
-                <p id="sql-command-feedback" class="text-xs text-slate-500 font-mono">
-                    Listo para editar en tabla o ejecutar sentencia SQL sobre registros_asistencia.
-                </p>
-            </div>
+            </form>
+        </div>
+    </div>
 
-            <div class="mt-4 overflow-auto border border-slate-200 rounded-xl flex-1">
-                <table class="w-full text-left border-collapse min-w-[1050px]">
-                    <thead class="sticky top-0 z-10">
-                        <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">
-                            <th class="py-3 px-3">ID</th>
-                            <th class="py-3 px-3">Fecha</th>
-                            <th class="py-3 px-3">Hora</th>
-                            <th class="py-3 px-3">Tipo</th>
-                            <th class="py-3 px-3">Colaborador</th>
-                            <th class="py-3 px-3">CURP</th>
-                            <th class="py-3 px-3">NSS</th>
-                            <th class="py-3 px-3">Latitud</th>
-                            <th class="py-3 px-3">Longitud</th>
-                            <th class="py-3 px-3 text-right">Acciones SQL</th>
-                        </tr>
-                    </thead>
-                    <tbody id="db-editor-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
-                </table>
-            </div>
+    <div id="edit-employee-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 relative animate-fade-in">
+            <button type="button" onclick="closeEditEmployeeModal()" aria-label="Cerrar ventana"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+                Edición Administrativa
+            </span>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900 mt-2">Editar Datos del Colaborador</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Actualiza nombre, CURP, teléfono, NSS, código o estado. Los cambios se guardan localmente y se sincronizan con la nube.
+            </p>
+
+            <form id="form-edit-employee" onsubmit="handleSaveEditEmployee(event)" class="mt-5 space-y-4">
+                <input type="hidden" id="edit-emp-id">
+
+                <div>
+                    <label for="edit-emp-name" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Nombre completo *
+                    </label>
+                    <input type="text" id="edit-emp-name" required
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-emp-curp" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            CURP (18 caracteres) *
+                        </label>
+                        <input type="text" id="edit-emp-curp" required maxlength="18" minlength="18"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono uppercase text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label for="edit-emp-phone" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Número de teléfono *
+                        </label>
+                        <input type="tel" id="edit-emp-phone" required maxlength="15"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-emp-nss" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            NSS (11 dígitos) *
+                        </label>
+                        <input type="text" id="edit-emp-nss" required maxlength="11" minlength="11" pattern="[0-9]{11}"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label for="edit-emp-code" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                            Código WhatsApp (4 dígitos) *
+                        </label>
+                        <input type="text" id="edit-emp-code" required maxlength="4" minlength="4" pattern="[0-9]{4}"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="edit-emp-active" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                    <label for="edit-emp-active" class="text-xs sm:text-sm font-semibold text-slate-700">
+                        Colaborador activo en el padrón
+                    </label>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeEditEmployeeModal()"
+                        class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95">
+                        Guardar Cambios
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -3559,6 +3819,241 @@ notify pgrst, 'reload schema';</pre>
         var DB_ROOT_USER = 'root';
         var DB_ROOT_PASS = 'Smalfdlmi1991';
         var dbAuthenticated = false;
+        var BASE_SQL_TABLES = ['registros_asistencia', 'colaboradores', 'usuarios_admin'];
+        var CUSTOM_SQL_TABLES_KEY = 'sikat_custom_sql_tables_v1';
+        var dbTablesList = BASE_SQL_TABLES.slice();
+        var activeDbTable = 'registros_asistencia';
+        var dynamicTableRowsCache = {};
+
+        function getSavedCustomSqlTables() {
+            try {
+                var raw = localStorage.getItem(CUSTOM_SQL_TABLES_KEY);
+                var parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveCustomSqlTable(tableName) {
+            var clean = String(tableName || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+            if (!clean) return '';
+            var list = getSavedCustomSqlTables();
+            if (list.indexOf(clean) === -1 && BASE_SQL_TABLES.indexOf(clean) === -1) {
+                list.push(clean);
+                localStorage.setItem(CUSTOM_SQL_TABLES_KEY, JSON.stringify(list));
+            }
+            rebuildDbTablesList();
+            return clean;
+        }
+
+        function rebuildDbTablesList(extraTables) {
+            var merged = BASE_SQL_TABLES.slice();
+            getSavedCustomSqlTables().forEach(function(t) {
+                if (merged.indexOf(t) === -1) merged.push(t);
+            });
+            if (Array.isArray(extraTables)) {
+                extraTables.forEach(function(t) {
+                    var clean = String(t || '').trim().toLowerCase();
+                    if (clean && merged.indexOf(clean) === -1) merged.push(clean);
+                });
+            }
+            Object.keys(dynamicTableRowsCache).forEach(function(t) {
+                if (merged.indexOf(t) === -1) merged.push(t);
+            });
+            dbTablesList = merged;
+            renderDbTablesSidebar();
+        }
+
+        function discoverSupabaseTables() {
+            if (!isSupabaseConfigured()) {
+                rebuildDbTablesList();
+                return Promise.resolve(dbTablesList);
+            }
+            var specUrl = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/';
+            return fetch(specUrl, {
+                method: 'GET',
+                headers: {
+                    'apikey': state.supabaseKey,
+                    'Authorization': 'Bearer ' + state.supabaseKey
+                }
+            }).then(function(res) {
+                if (!res.ok) return null;
+                return res.json();
+            }).then(function(spec) {
+                var discovered = [];
+                if (spec && spec.paths && typeof spec.paths === 'object') {
+                    Object.keys(spec.paths).forEach(function(p) {
+                        var cleanPath = String(p || '').replace(/^\/+/, '').split('/')[0];
+                        if (cleanPath && cleanPath.indexOf('rpc') !== 0 && discovered.indexOf(cleanPath) === -1) {
+                            discovered.push(cleanPath);
+                        }
+                    });
+                } else if (spec && spec.definitions && typeof spec.definitions === 'object') {
+                    Object.keys(spec.definitions).forEach(function(defName) {
+                        if (defName && discovered.indexOf(defName) === -1) {
+                            discovered.push(defName);
+                        }
+                    });
+                }
+                rebuildDbTablesList(discovered);
+                return dbTablesList;
+            }).catch(function(err) {
+                console.warn('No se pudo inspeccionar el esquema OpenAPI de Supabase:', err);
+                rebuildDbTablesList();
+                return dbTablesList;
+            });
+        }
+
+        function renderDbTablesSidebar() {
+            var container = document.getElementById('db-tables-sidebar-list');
+            var countBadge = document.getElementById('db-tables-count');
+            if (countBadge) {
+                countBadge.textContent = String(dbTablesList.length);
+            }
+            if (!container) return;
+
+            container.innerHTML = dbTablesList.map(function(tableName) {
+                var isSelected = tableName === activeDbTable;
+                var rowCount = getRowsForSqlTable(tableName).length;
+                var btnClass = isSelected
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'bg-white hover:bg-indigo-50/70 text-slate-700 border-slate-200';
+                var badgeClass = isSelected
+                    ? 'bg-indigo-500 text-white'
+                    : 'bg-slate-100 text-slate-600';
+
+                return '<button type="button" onclick="selectSqlTable(\'' + escapeHTML(tableName) + '\')" ' +
+                    'class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left text-xs font-mono font-bold transition-all ' + btnClass + '">' +
+                    '<span class="truncate">' + escapeHTML(tableName) + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-full text-[10px] font-sans font-bold shrink-0 ' + badgeClass + '">' + rowCount + '</span>' +
+                '</button>';
+            }).join('');
+        }
+
+        function getRowsForSqlTable(tableName) {
+            if (tableName === 'registros_asistencia') return state.logs || [];
+            if (tableName === 'colaboradores') return state.employees || [];
+            if (tableName === 'usuarios_admin') return state.admins || [];
+            return Array.isArray(dynamicTableRowsCache[tableName]) ? dynamicTableRowsCache[tableName] : [];
+        }
+
+        function setRowsForSqlTable(tableName, rows) {
+            if (tableName === 'registros_asistencia') {
+                state.logs = rows;
+                saveLogs();
+                renderRecentLogs();
+                renderReportsTable();
+            } else if (tableName === 'colaboradores') {
+                state.employees = rows;
+                saveEmployees();
+                populateEmployeeDropdowns();
+                if (state.currentAdmin) renderAdminEmployeesTable();
+            } else if (tableName === 'usuarios_admin') {
+                state.admins = rows;
+                saveAdmins();
+                if (state.currentAdmin) renderAdminUsersTable();
+            } else {
+                dynamicTableRowsCache[tableName] = rows;
+            }
+            renderDbTablesSidebar();
+        }
+
+        function selectSqlTable(tableName) {
+            if (!tableName) return;
+            activeDbTable = tableName;
+            var titleEl = document.getElementById('db-active-table-title');
+            var consoleLabel = document.getElementById('db-console-label');
+            if (titleEl) titleEl.textContent = tableName;
+            if (consoleLabel) consoleLabel.textContent = 'Consola SQL Directa — ' + tableName;
+            renderDbTablesSidebar();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest(encodeURIComponent(tableName) + '?select=*', 'GET').then(function(remoteRows) {
+                    if (Array.isArray(remoteRows)) {
+                        if (tableName === 'registros_asistencia') {
+                            var mappedLogs = remoteRows.map(function(r) {
+                                return {
+                                    id: r.id,
+                                    date: r.date,
+                                    time: r.time,
+                                    type: r.type,
+                                    employeeId: r.employee_id || '',
+                                    employeeName: r.employee_name,
+                                    curp: r.curp,
+                                    nss: r.nss,
+                                    phone: r.phone || '',
+                                    lat: r.lat,
+                                    lng: r.lng,
+                                    accuracy: r.accuracy || 0,
+                                    mapsUrl: r.maps_url || ''
+                                };
+                            });
+                            setRowsForSqlTable(tableName, mappedLogs);
+                        } else if (tableName === 'colaboradores') {
+                            var mappedEmp = remoteRows.map(function(r) {
+                                return {
+                                    id: r.id,
+                                    name: r.name,
+                                    curp: r.curp,
+                                    phone: r.phone || '',
+                                    nss: r.nss,
+                                    accessCode: r.access_code || generateRandomAccessCode(),
+                                    active: r.active !== false,
+                                    createdAt: r.created_at || ''
+                                };
+                            });
+                            setRowsForSqlTable(tableName, mappedEmp);
+                        } else if (tableName === 'usuarios_admin') {
+                            var mappedAdm = remoteRows.map(function(r) {
+                                return {
+                                    id: r.id,
+                                    fullName: r.full_name,
+                                    username: r.username,
+                                    password: r.password,
+                                    role: r.role || 'Administrador',
+                                    createdAt: r.created_at || ''
+                                };
+                            });
+                            setRowsForSqlTable(tableName, mappedAdm);
+                        } else {
+                            setRowsForSqlTable(tableName, remoteRows);
+                        }
+                    }
+                    renderDbEditorTable();
+                }).catch(function(err) {
+                    console.warn('Error al cargar tabla ' + tableName + ':', err);
+                    renderDbEditorTable();
+                });
+            } else {
+                renderDbEditorTable();
+            }
+        }
+
+        function addOrSelectCustomSqlTable() {
+            var input = document.getElementById('db-custom-table-input');
+            var raw = input ? input.value : '';
+            var clean = saveCustomSqlTable(raw);
+            if (!clean) {
+                showToast('Escribe un nombre de tabla SQL válido (letras, números o guion bajo).', 'error');
+                return;
+            }
+            if (input) input.value = '';
+            selectSqlTable(clean);
+            showToast('Tabla "' + clean + '" agregada al explorador SQL.', 'success');
+        }
+
+        function discoverAndRefreshRootDb(showMsg) {
+            if (isSupabaseConfigured()) {
+                syncWithSupabase(false);
+            }
+            discoverSupabaseTables().then(function() {
+                selectSqlTable(activeDbTable);
+                if (showMsg) {
+                    showToast('Tablas SQL actualizadas (' + dbTablesList.length + ' detectadas).', 'success');
+                }
+            });
+        }
 
         function openDbLoginModal() {
             if (dbAuthenticated) {
@@ -3611,56 +4106,150 @@ notify pgrst, 'reload schema';</pre>
             var modal = document.getElementById('db-editor-modal');
             if (modal) {
                 modal.classList.remove('hidden');
-                renderDbEditorTable();
+                discoverSupabaseTables().then(function() {
+                    selectSqlTable(activeDbTable || 'registros_asistencia');
+                });
             }
         }
 
         function closeDbEditorModal() {
             dbAuthenticated = false;
+            closeNewSqlRowModal();
             var modal = document.getElementById('db-editor-modal');
             if (modal) modal.classList.add('hidden');
             showToast('Sesión root de base de datos cerrada.', 'info');
         }
 
+        function getTableColumns(tableName, rows) {
+            if (tableName === 'registros_asistencia') {
+                return ['id', 'date', 'time', 'type', 'employeeName', 'curp', 'nss', 'lat', 'lng'];
+            }
+            if (tableName === 'colaboradores') {
+                return ['id', 'name', 'curp', 'phone', 'nss', 'accessCode', 'active'];
+            }
+            if (tableName === 'usuarios_admin') {
+                return ['id', 'fullName', 'username', 'password', 'role', 'createdAt'];
+            }
+            var colSet = [];
+            (rows || []).forEach(function(r) {
+                if (r && typeof r === 'object') {
+                    Object.keys(r).forEach(function(k) {
+                        if (colSet.indexOf(k) === -1) colSet.push(k);
+                    });
+                }
+            });
+            return colSet.length > 0 ? colSet : ['id', 'nombre', 'valor', 'estado'];
+        }
+
+        function getRowIdentifier(row, idx) {
+            if (row && row.id !== undefined && row.id !== null && String(row.id) !== '') return String(row.id);
+            if (row && row.uuid !== undefined && row.uuid !== null && String(row.uuid) !== '') return String(row.uuid);
+            return String(idx);
+        }
+
         function renderDbEditorTable() {
+            var thead = document.getElementById('db-dynamic-thead');
             var tbody = document.getElementById('db-editor-tbody');
             var countEl = document.getElementById('db-records-count');
-            if (countEl) {
-                countEl.textContent = state.logs.length + ' ' + (state.logs.length === 1 ? 'registro' : 'registros');
-            }
-            if (!tbody) return;
+            var rows = getRowsForSqlTable(activeDbTable);
 
-            if (!state.logs || state.logs.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400">No hay registros de asistencia en la base de datos.</td></tr>';
+            renderDbTablesSidebar();
+
+            if (countEl) {
+                countEl.textContent = rows.length + ' ' + (rows.length === 1 ? 'registro' : 'registros') + ' en ' + activeDbTable;
+            }
+            if (!thead || !tbody) return;
+
+            var cols = getTableColumns(activeDbTable, rows);
+            thead.innerHTML = '<tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 bg-slate-100">' +
+                cols.map(function(c) { return '<th class="py-3 px-3 whitespace-nowrap">' + escapeHTML(c) + '</th>'; }).join('') +
+                '<th class="py-3 px-3 text-right whitespace-nowrap">Acciones SQL</th>' +
+            '</tr>';
+
+            if (!rows || rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="' + (cols.length + 1) + '" class="py-8 text-center text-slate-400">No hay registros en la tabla "' + escapeHTML(activeDbTable) + '".</td></tr>';
                 return;
             }
 
-            tbody.innerHTML = state.logs.map(function(log, idx) {
+            tbody.innerHTML = rows.map(function(row, idx) {
                 var rowId = 'db-row-' + idx;
+                var recId = getRowIdentifier(row, idx);
+                var cellsHtml = cols.map(function(col, cIdx) {
+                    var val = row[col] !== undefined && row[col] !== null ? row[col] : '';
+                    if (cIdx === 0 && (col === 'id' || col === 'uuid')) {
+                        return '<td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + escapeHTML(String(val)) + '</td>';
+                    }
+                    if (activeDbTable === 'registros_asistencia' && col === 'type') {
+                        return '<td class="py-2.5 px-3"><select data-field="type" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-bold">' +
+                            '<option value="ENTRADA"' + (val === 'ENTRADA' ? ' selected' : '') + '>ENTRADA</option>' +
+                            '<option value="SALIDA"' + (val === 'SALIDA' ? ' selected' : '') + '>SALIDA</option>' +
+                        '</select></td>';
+                    }
+                    if (typeof val === 'boolean') {
+                        return '<td class="py-2.5 px-3"><select data-field="' + escapeHTML(col) + '" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono">' +
+                            '<option value="true"' + (val ? ' selected' : '') + '>true</option>' +
+                            '<option value="false"' + (!val ? ' selected' : '') + '>false</option>' +
+                        '</select></td>';
+                    }
+                    var inputType = (col === 'date') ? 'date' : (typeof val === 'number' ? 'number' : 'text');
+                    var stepAttr = inputType === 'number' ? ' step="any"' : '';
+                    return '<td class="py-2.5 px-3"><input type="' + inputType + '"' + stepAttr + ' data-field="' + escapeHTML(col) + '" value="' + escapeHTML(String(val)) + '" class="min-w-[110px] w-full px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>';
+                }).join('');
+
                 return '<tr id="' + rowId + '" class="hover:bg-slate-50">' +
-                    '<td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">' + escapeHTML(log.id) + '</td>' +
-                    '<td class="py-2.5 px-3"><input type="date" data-field="date" value="' + escapeHTML(log.date || '') + '" class="w-32 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
-                    '<td class="py-2.5 px-3"><input type="text" data-field="time" value="' + escapeHTML(log.time || '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
-                    '<td class="py-2.5 px-3">' +
-                        '<select data-field="type" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-bold">' +
-                            '<option value="ENTRADA"' + (log.type === 'ENTRADA' ? ' selected' : '') + '>ENTRADA</option>' +
-                            '<option value="SALIDA"' + (log.type === 'SALIDA' ? ' selected' : '') + '>SALIDA</option>' +
-                        '</select>' +
-                    '</td>' +
-                    '<td class="py-2.5 px-3"><input type="text" data-field="employeeName" value="' + escapeHTML(log.employeeName || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-semibold"></td>' +
-                    '<td class="py-2.5 px-3"><input type="text" data-field="curp" value="' + escapeHTML(log.curp || '') + '" class="w-44 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono uppercase"></td>' +
-                    '<td class="py-2.5 px-3"><input type="text" data-field="nss" value="' + escapeHTML(log.nss || '') + '" class="w-28 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
-                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lat" value="' + escapeHTML(log.lat !== undefined && log.lat !== null ? log.lat : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
-                    '<td class="py-2.5 px-3"><input type="number" step="any" data-field="lng" value="' + escapeHTML(log.lng !== undefined && log.lng !== null ? log.lng : '') + '" class="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs font-mono"></td>' +
+                    cellsHtml +
                     '<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">' +
-                        '<button type="button" onclick="saveDbRowEdit(\'' + escapeHTML(log.id) + '\', \'' + rowId + '\')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
-                        '<button type="button" onclick="deleteDbRowRecord(\'' + escapeHTML(log.id) + '\')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
+                        '<button type="button" onclick="saveDbRowEdit(\'' + escapeHTML(recId) + '\', \'' + rowId + '\', ' + idx + ')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Guardar</button>' +
+                        '<button type="button" onclick="deleteDbRowRecord(\'' + escapeHTML(recId) + '\', ' + idx + ')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Eliminar SQL</button>' +
                     '</td>' +
                 '</tr>';
             }).join('');
         }
 
-        function saveDbRowEdit(recordId, rowElementId) {
+        function mapFrontendRowToSupabase(tableName, rowObj) {
+            if (tableName === 'registros_asistencia') {
+                return {
+                    id: rowObj.id,
+                    date: rowObj.date,
+                    time: rowObj.time,
+                    type: rowObj.type,
+                    employee_id: rowObj.employeeId || '',
+                    employee_name: rowObj.employeeName,
+                    curp: rowObj.curp,
+                    nss: rowObj.nss,
+                    phone: rowObj.phone || '',
+                    lat: rowObj.lat,
+                    lng: rowObj.lng,
+                    accuracy: rowObj.accuracy || 0,
+                    maps_url: rowObj.mapsUrl || ''
+                };
+            }
+            if (tableName === 'colaboradores') {
+                return {
+                    id: rowObj.id,
+                    name: rowObj.name,
+                    curp: rowObj.curp,
+                    phone: rowObj.phone || '',
+                    nss: rowObj.nss,
+                    access_code: rowObj.accessCode || '',
+                    active: rowObj.active !== false,
+                    created_at: rowObj.createdAt || new Date().toISOString().slice(0, 10)
+                };
+            }
+            if (tableName === 'usuarios_admin') {
+                return {
+                    id: rowObj.id,
+                    full_name: rowObj.fullName,
+                    username: rowObj.username,
+                    password: rowObj.password,
+                    role: rowObj.role || 'Administrador',
+                    created_at: rowObj.createdAt || new Date().toISOString().slice(0, 10)
+                };
+            }
+            return rowObj;
+        }
+
+        function saveDbRowEdit(recordId, rowElementId, rowIndex) {
             if (!dbAuthenticated) {
                 openDbLoginModal();
                 return;
@@ -3668,59 +4257,52 @@ notify pgrst, 'reload schema';</pre>
             var rowEl = document.getElementById(rowElementId);
             if (!rowEl) return;
 
-            var getVal = function(field) {
-                var el = rowEl.querySelector('[data-field="' + field + '"]');
-                return el ? el.value : '';
-            };
-
-            var idx = state.logs.findIndex(function(r) { return r.id === recordId; });
+            var rows = getRowsForSqlTable(activeDbTable).slice();
+            var idx = typeof rowIndex === 'number' && rows[rowIndex] ? rowIndex : rows.findIndex(function(r, i) {
+                return getRowIdentifier(r, i) === String(recordId);
+            });
             if (idx === -1) return;
 
-            var latVal = parseFloat(getVal('lat'));
-            var lngVal = parseFloat(getVal('lng'));
-            var updated = Object.assign({}, state.logs[idx], {
-                date: getVal('date').trim(),
-                time: getVal('time').trim(),
-                type: getVal('type').trim() || 'ENTRADA',
-                employeeName: getVal('employeeName').trim(),
-                curp: getVal('curp').trim().toUpperCase(),
-                nss: getVal('nss').trim(),
-                lat: isNaN(latVal) ? state.logs[idx].lat : latVal,
-                lng: isNaN(lngVal) ? state.logs[idx].lng : lngVal
-            });
-            if (updated.lat !== null && updated.lat !== undefined && updated.lng !== null && updated.lng !== undefined) {
-                updated.mapsUrl = 'https://www.google.com/maps?q=' + updated.lat + ',' + updated.lng;
+            var currentRow = Object.assign({}, rows[idx]);
+            var inputs = rowEl.querySelectorAll('[data-field]');
+            for (var i = 0; i < inputs.length; i++) {
+                var field = inputs[i].getAttribute('data-field');
+                var rawVal = inputs[i].value;
+                if (rawVal === 'true') {
+                    currentRow[field] = true;
+                } else if (rawVal === 'false') {
+                    currentRow[field] = false;
+                } else if (inputs[i].type === 'number') {
+                    var parsedNum = parseFloat(rawVal);
+                    if (!isNaN(parsedNum)) currentRow[field] = parsedNum;
+                } else {
+                    currentRow[field] = rawVal.trim();
+                }
             }
 
-            state.logs[idx] = updated;
-            saveLogs();
-            renderRecentLogs();
-            renderReportsTable();
+            if (activeDbTable === 'registros_asistencia' && currentRow.lat !== undefined && currentRow.lng !== undefined) {
+                currentRow.mapsUrl = 'https://www.google.com/maps?q=' + currentRow.lat + ',' + currentRow.lng;
+            }
+
+            rows[idx] = currentRow;
+            setRowsForSqlTable(activeDbTable, rows);
             renderDbEditorTable();
 
+            var actualId = getRowIdentifier(currentRow, idx);
             if (isSupabaseConfigured()) {
-                supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'PATCH', {
-                    date: updated.date,
-                    time: updated.time,
-                    type: updated.type,
-                    employee_name: updated.employeeName,
-                    curp: updated.curp,
-                    nss: updated.nss,
-                    lat: updated.lat,
-                    lng: updated.lng,
-                    maps_url: updated.mapsUrl || ''
-                }).then(function() {
-                    setSqlFeedback('Registro ' + recordId + ' actualizado en Supabase SQL.', 'success');
+                var payload = mapFrontendRowToSupabase(activeDbTable, currentRow);
+                supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(actualId), 'PATCH', payload).then(function() {
+                    setSqlFeedback('Registro ' + actualId + ' actualizado en ' + activeDbTable + ' (Supabase SQL).', 'success');
                 }).catch(function(err) {
-                    setSqlFeedback('Guardado local; error en Supabase SQL: ' + err.message, 'error');
+                    setSqlFeedback('Guardado local; error en Supabase SQL (' + activeDbTable + '): ' + err.message, 'error');
                 });
             } else {
-                setSqlFeedback('Registro ' + recordId + ' actualizado en almacenamiento local.', 'success');
+                setSqlFeedback('Registro ' + actualId + ' actualizado en ' + activeDbTable + ' (local).', 'success');
             }
-            showToast('Registro actualizado (' + recordId + ').', 'success');
+            showToast('Registro actualizado en ' + activeDbTable + '.', 'success');
         }
 
-        function deleteDbRowRecord(recordId) {
+        function deleteDbRowRecord(recordId, rowIndex) {
             if (!dbAuthenticated) {
                 openDbLoginModal();
                 return;
@@ -3728,26 +4310,92 @@ notify pgrst, 'reload schema';</pre>
 
             openConfirmModal(
                 'Eliminar registro de SQL',
-                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de registros_asistencia?',
+                '¿Seguro que deseas eliminar permanentemente el registro ' + recordId + ' de ' + activeDbTable + '?',
                 function() {
-                    state.logs = state.logs.filter(function(r) { return r.id !== recordId; });
-                    saveLogs();
-                    renderRecentLogs();
-                    renderReportsTable();
+                    var rows = getRowsForSqlTable(activeDbTable).slice();
+                    var filtered = rows.filter(function(r, i) {
+                        if (typeof rowIndex === 'number') return i !== rowIndex;
+                        return getRowIdentifier(r, i) !== String(recordId);
+                    });
+                    setRowsForSqlTable(activeDbTable, filtered);
                     renderDbEditorTable();
 
                     if (isSupabaseConfigured()) {
-                        supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
-                            setSqlFeedback('DELETE ejecutado en Supabase para id = ' + recordId + '.', 'success');
+                        supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(recordId), 'DELETE').then(function() {
+                            setSqlFeedback('DELETE ejecutado en ' + activeDbTable + ' para id = ' + recordId + '.', 'success');
                         }).catch(function(err) {
-                            setSqlFeedback('Eliminado local; error en Supabase DELETE: ' + err.message, 'error');
+                            setSqlFeedback('Eliminado local; error en Supabase DELETE (' + activeDbTable + '): ' + err.message, 'error');
                         });
                     } else {
-                        setSqlFeedback('DELETE ejecutado en datos locales para id = ' + recordId + '.', 'success');
+                        setSqlFeedback('DELETE ejecutado en ' + activeDbTable + ' (local) para id = ' + recordId + '.', 'success');
                     }
-                    showToast('Registro eliminado (' + recordId + ').', 'info');
+                    showToast('Registro eliminado de ' + activeDbTable + '.', 'info');
                 }
             );
+        }
+
+        function openNewSqlRowModal() {
+            if (!dbAuthenticated) {
+                openDbLoginModal();
+                return;
+            }
+            var rows = getRowsForSqlTable(activeDbTable);
+            var cols = getTableColumns(activeDbTable, rows);
+            document.getElementById('db-new-row-table-name').textContent = activeDbTable;
+            var container = document.getElementById('db-new-row-fields');
+            container.innerHTML = cols.map(function(col) {
+                var defaultVal = '';
+                if (col === 'id') {
+                    var prefix = activeDbTable === 'registros_asistencia' ? 'REG-' : (activeDbTable === 'colaboradores' ? 'EMP-' : 'ROW-');
+                    defaultVal = prefix + Date.now();
+                } else if (col === 'active') {
+                    defaultVal = 'true';
+                } else if (col === 'type') {
+                    defaultVal = 'ENTRADA';
+                }
+                return '<div>' +
+                    '<label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">' + escapeHTML(col) + '</label>' +
+                    '<input type="text" data-new-col="' + escapeHTML(col) + '" value="' + escapeHTML(defaultVal) + '" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono">' +
+                '</div>';
+            }).join('');
+            document.getElementById('db-new-row-modal').classList.remove('hidden');
+        }
+
+        function closeNewSqlRowModal() {
+            var m = document.getElementById('db-new-row-modal');
+            if (m) m.classList.add('hidden');
+        }
+
+        function handleCreateSqlRow(e) {
+            e.preventDefault();
+            if (!dbAuthenticated) return;
+            var inputs = document.querySelectorAll('#db-new-row-fields [data-new-col]');
+            var newRow = {};
+            for (var i = 0; i < inputs.length; i++) {
+                var col = inputs[i].getAttribute('data-new-col');
+                var v = inputs[i].value.trim();
+                if (v === 'true') newRow[col] = true;
+                else if (v === 'false') newRow[col] = false;
+                else if (v !== '' && !isNaN(Number(v)) && (col === 'lat' || col === 'lng' || col === 'accuracy')) {
+                    newRow[col] = Number(v);
+                } else {
+                    newRow[col] = v;
+                }
+            }
+            var rows = getRowsForSqlTable(activeDbTable).slice();
+            rows.unshift(newRow);
+            setRowsForSqlTable(activeDbTable, rows);
+            renderDbEditorTable();
+            closeNewSqlRowModal();
+
+            if (isSupabaseConfigured()) {
+                supabaseRequest(encodeURIComponent(activeDbTable), 'POST', mapFrontendRowToSupabase(activeDbTable, newRow), { 'Prefer': 'return=minimal' }).then(function() {
+                    setSqlFeedback('INSERT ejecutado en ' + activeDbTable + ' (Supabase SQL).', 'success');
+                }).catch(function(err) {
+                    setSqlFeedback('Insertado local; error en Supabase INSERT (' + activeDbTable + '): ' + err.message, 'error');
+                });
+            }
+            showToast('Fila agregada a ' + activeDbTable + '.', 'success');
         }
 
         function executeQuickSqlCommand() {
@@ -3758,67 +4406,81 @@ notify pgrst, 'reload schema';</pre>
             var input = document.getElementById('sql-quick-command');
             var rawSql = input ? input.value.trim() : '';
             if (!rawSql) {
-                setSqlFeedback('Escribe una sentencia SQL (por ejemplo DELETE o UPDATE en registros_asistencia).', 'error');
+                setSqlFeedback('Escribe una sentencia SQL (SELECT, UPDATE o DELETE).', 'error');
                 return;
+            }
+
+            var fromOrTableMatch = rawSql.match(/(?:FROM|INTO|UPDATE|TABLE)\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?([a-zA-Z0-9_]+)/i);
+            var targetTable = (fromOrTableMatch && fromOrTableMatch[1]) ? fromOrTableMatch[1].toLowerCase() : activeDbTable;
+            if (targetTable) {
+                saveCustomSqlTable(targetTable);
+                activeDbTable = targetTable;
+                var titleEl = document.getElementById('db-active-table-title');
+                var consoleLabel = document.getElementById('db-console-label');
+                if (titleEl) titleEl.textContent = activeDbTable;
+                if (consoleLabel) consoleLabel.textContent = 'Consola SQL Directa — ' + activeDbTable;
             }
 
             var upper = rawSql.toUpperCase();
             var idMatch = rawSql.match(/id\s*=\s*'([^']+)'/i);
 
-            if (upper.indexOf('DELETE') === 0) {
+            if (upper.indexOf('SELECT') === 0) {
+                selectSqlTable(activeDbTable);
+                setSqlFeedback('SELECT * FROM ' + activeDbTable + ' ejecutado.', 'success');
+            } else if (upper.indexOf('DELETE') === 0) {
                 if (idMatch && idMatch[1]) {
                     deleteDbRowRecord(idMatch[1]);
                 } else {
                     openConfirmModal(
                         'Ejecutar DELETE masivo',
-                        '¿Deseas eliminar todos los registros de asistencia de registros_asistencia?',
+                        '¿Deseas eliminar todos los registros de ' + activeDbTable + '?',
                         function() {
-                            state.logs = [];
-                            saveLogs();
-                            renderRecentLogs();
-                            renderReportsTable();
+                            setRowsForSqlTable(activeDbTable, []);
                             renderDbEditorTable();
                             if (isSupabaseConfigured()) {
-                                supabaseRequest('registros_asistencia?id=not.is.null', 'DELETE').catch(function(err) {
+                                supabaseRequest(encodeURIComponent(activeDbTable) + '?id=not.is.null', 'DELETE').catch(function(err) {
                                     setSqlFeedback('Error en Supabase DELETE: ' + err.message, 'error');
                                 });
                             }
-                            setSqlFeedback('Todos los registros eliminados de registros_asistencia.', 'success');
-                            showToast('Registros eliminados vía SQL.', 'info');
+                            setSqlFeedback('Todos los registros eliminados de ' + activeDbTable + '.', 'success');
+                            showToast('Registros eliminados vía SQL en ' + activeDbTable + '.', 'info');
                         }
                     );
                 }
             } else if (upper.indexOf('UPDATE') === 0 && idMatch && idMatch[1]) {
                 var targetId = idMatch[1];
-                var idx = state.logs.findIndex(function(r) { return r.id === targetId; });
+                var rows = getRowsForSqlTable(activeDbTable).slice();
+                var idx = rows.findIndex(function(r, i) { return getRowIdentifier(r, i) === targetId; });
                 if (idx === -1) {
-                    setSqlFeedback('No se encontró ningún registro con id = ' + targetId + '.', 'error');
+                    setSqlFeedback('No se encontró ningún registro con id = ' + targetId + ' en ' + activeDbTable + '.', 'error');
                     return;
                 }
-                var typeMatch = rawSql.match(/type\s*=\s*'(ENTRADA|SALIDA)'/i);
-                var nameMatch = rawSql.match(/employee_name\s*=\s*'([^']+)'/i);
-                var patchPayload = {};
-                if (typeMatch) {
-                    state.logs[idx].type = typeMatch[1].toUpperCase();
-                    patchPayload.type = state.logs[idx].type;
+                var setClauseMatch = rawSql.match(/SET\s+(.+?)\s+WHERE/i);
+                var updatedRow = Object.assign({}, rows[idx]);
+                if (setClauseMatch && setClauseMatch[1]) {
+                    setClauseMatch[1].split(',').forEach(function(assign) {
+                        var kv = assign.split('=');
+                        if (kv.length === 2) {
+                            var colName = kv[0].trim();
+                            var colVal = kv[1].trim().replace(/^'|'$/g, '');
+                            if (colVal === 'true') updatedRow[colName] = true;
+                            else if (colVal === 'false') updatedRow[colName] = false;
+                            else updatedRow[colName] = colVal;
+                        }
+                    });
                 }
-                if (nameMatch) {
-                    state.logs[idx].employeeName = nameMatch[1];
-                    patchPayload.employee_name = state.logs[idx].employeeName;
-                }
-                saveLogs();
-                renderRecentLogs();
-                renderReportsTable();
+                rows[idx] = updatedRow;
+                setRowsForSqlTable(activeDbTable, rows);
                 renderDbEditorTable();
-                if (isSupabaseConfigured() && Object.keys(patchPayload).length > 0) {
-                    supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(targetId), 'PATCH', patchPayload).catch(function(err) {
+                if (isSupabaseConfigured()) {
+                    supabaseRequest(encodeURIComponent(activeDbTable) + '?id=eq.' + encodeURIComponent(targetId), 'PATCH', mapFrontendRowToSupabase(activeDbTable, updatedRow)).catch(function(err) {
                         setSqlFeedback('Error en Supabase UPDATE: ' + err.message, 'error');
                     });
                 }
-                setSqlFeedback('UPDATE aplicado a id = ' + targetId + '.', 'success');
+                setSqlFeedback('UPDATE aplicado a id = ' + targetId + ' en ' + activeDbTable + '.', 'success');
                 showToast('Registro actualizado vía SQL.', 'success');
             } else {
-                setSqlFeedback('Comando interpretado: usa la tabla para editar campos o DELETE FROM registros_asistencia WHERE id = \'...\';', 'info');
+                setSqlFeedback('Tabla "' + activeDbTable + '" seleccionada. Usa la tabla para editar o DELETE/UPDATE con WHERE id = '...'.', 'info');
             }
         }
 
