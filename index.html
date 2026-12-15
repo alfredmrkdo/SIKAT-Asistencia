@@ -164,7 +164,7 @@
                 </div>
             </div>
 
-            <!-- TARJETA DE IDENTIFICACIÓN Y JORNADA ORDINARIA -->
+            <!-- REGISTRO DE ASISTENCIA ORDINARIA Y TIEMPO EXTRA -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
                 <div class="border-b border-slate-100 pb-4">
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro de Asistencia de Colaboradores</h2>
@@ -305,7 +305,7 @@
                     </button>
                 </div>
 
-                <!-- MÓDULO DE REGISTRO DE TIEMPO EXTRA (A PARTIR DE FINALIZAR SU HORARIO) -->
+                <!-- MÓDULO DE REGISTRO DE TIEMPO EXTRA -->
                 <div class="pt-5 border-t border-slate-200">
                     <div class="bg-rose-50/60 border border-rose-200/90 rounded-2xl p-5 sm:p-6 space-y-4">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -357,7 +357,7 @@
                 </div>
             </div>
 
-            <!-- ACCESO A CONSULTAR MIS REGISTROS -->
+            <!-- CONSULTAR MIS REGISTROS -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-start sm:items-center gap-3.5">
                     <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
@@ -1118,6 +1118,11 @@ notify pgrst, 'reload schema';</pre>
     </div>
 
     <script>
+        function normalizeSupabaseUrl(rawUrl) {
+            if (!rawUrl) return '';
+            return String(rawUrl).trim().replace(/\/+$/, '').replace(/\/rest(\/v1)?$/i, '').replace(/\/+$/, '');
+        }
+
         var STORAGE_KEYS = {
             EMPLOYEES: 'sikat_control_asistencia_employees_v2',
             ADMINS: 'sikat_control_asistencia_admins_v2',
@@ -1128,8 +1133,6 @@ notify pgrst, 'reload schema';</pre>
 
         var PRECONFIGURED_SUPABASE_URL = normalizeSupabaseUrl('https://bdltdwnprwmdrzdqqumo.supabase.co/rest/v1/');
         var PRECONFIGURED_SUPABASE_KEY = 'sb_publishable_15AaIp1CL_DV_LjjueyiqQ__90E_BLJ';
-
-        // Constante de descuento por toma de alimentos: 60 minutos (1 hora) en jornadas diurnas >= 6 horas
         var MEAL_BREAK_MINUTES = 60;
 
         var DEFAULT_EMPLOYEES = [
@@ -1205,9 +1208,6 @@ notify pgrst, 'reload schema';</pre>
             return (parts[0] || 0) * 60 + (parts[1] || 0);
         }
 
-        // Calcula el horario asignado al colaborador:
-        // Ej. 08:00-17:00 = 540 min brutos - 60 min de alimentos = 480 min (8h netas)
-        // Ej. 09:00-18:00 = 540 min brutos - 60 min de alimentos = 480 min (8h netas)
         function getEmployeeScheduleInfo(empOrLog) {
             var emp = null;
             if (empOrLog && empOrLog.shiftStart && empOrLog.shiftEnd) {
@@ -1337,11 +1337,6 @@ notify pgrst, 'reload schema';</pre>
                 state.admins = DEFAULT_ADMINS.slice();
                 state.logs = [];
             }
-        }
-
-        function normalizeSupabaseUrl(rawUrl) {
-            if (!rawUrl) return '';
-            return String(rawUrl).trim().replace(/\/+$/, '').replace(/\/rest(\/v1)?$/i, '').replace(/\/+$/, '');
         }
 
         function isSupabaseConfigured() { return Boolean(state.supabaseUrl && state.supabaseKey); }
@@ -1554,12 +1549,11 @@ notify pgrst, 'reload schema';</pre>
             updateActionButtonsState();
         }
 
-        // Verifica si el colaborador ya finalizó su horario laboral hoy (o es sábado/domingo) para habilitar el módulo de Tiempo Extra
         function checkOvertimeEligibilityNow(employee) {
             if (!employee) return { eligible: false, reason: 'Selecciona un colaborador activo.', windowLabel: 'Sin colaborador' };
             var sched = getEmployeeScheduleInfo(employee);
             var now = new Date();
-            var dayOfWeek = now.getDay(); // 0 = Dom, 6 = Sab
+            var dayOfWeek = now.getDay();
             var nowMins = now.getHours() * 60 + now.getMinutes();
 
             if (dayOfWeek === 0 || dayOfWeek === 6) {
@@ -1628,7 +1622,6 @@ notify pgrst, 'reload schema';</pre>
                     : 'Para habilitar los botones debes: <strong>1) Activar el GPS</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código</strong>.';
             }
 
-            // Validación del módulo de Tiempo Extra
             var otCheck = checkOvertimeEligibilityNow(matchedEmployee);
             if (otBadge) {
                 otBadge.textContent = otCheck.windowLabel;
@@ -1653,7 +1646,7 @@ notify pgrst, 'reload schema';</pre>
                     otBanner.textContent = 'Horario de tiempo extra disponible. Activa el GPS e ingresa tu código de 4 dígitos para registrar.';
                 } else {
                     otBanner.className = 'bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs text-emerald-900 font-semibold';
-                    otBanner.textContent = '✓ Listo para registrar Tiempo Extra. Recuerda que deberá ser confirmado con check box por el administrador en Reportes.';
+                    otBanner.textContent = '✓ Listo para registrar Tiempo Extra. Deberá ser confirmado con check box por el administrador en Reportes.';
                 }
             }
         }
@@ -2086,7 +2079,6 @@ notify pgrst, 'reload schema';</pre>
             return String(hours).padStart(2, '0') + 'h ' + String(remMins).padStart(2, '0') + 'm';
         }
 
-        // Autorización y confirmación por check box en la página de Reportes (solo Administrador)
         function toggleOvertimeApproval(logId, isChecked) {
             if (!state.currentAdmin) {
                 showToast('Solo el administrador puede autorizar tiempo extra.', 'error');
@@ -2100,7 +2092,6 @@ notify pgrst, 'reload schema';</pre>
                 ? String(log.employeeId).trim()
                 : String(log.curp || log.employeeName || '').trim().toUpperCase();
 
-            // Sincroniza el par Inicio/Fin de Tiempo Extra (o marcas de fin de semana) del mismo colaborador en esa fecha
             var affectedIds = [];
             state.logs.forEach(function(item) {
                 var itemEmpKey = (item.employeeId && String(item.employeeId).trim())
@@ -2136,13 +2127,6 @@ notify pgrst, 'reload schema';</pre>
             );
         }
 
-        // Motor de cálculo de jornadas y tiempo extra:
-        // 1. Jornada ordinaria (ENTRADA -> SALIDA):
-        //    - Se resta 1 hora (60 min) de alimentos cuando el turno bruto dura >= 6 horas (ej. 8:00-17:00 o 9:00-18:00 = 9h - 1h = 8h netas).
-        //    - Si el empleado termina a las 17:00 o 18:00 hrs y marca su SALIDA ordinaria a las 17:20 o 18:20 hrs SIN haber registrado
-        //      en el módulo de Tiempo Extra ese mismo día, esos 20 minutos excedentes NO se consideran tiempo extra (la jornada ordinaria se topa en netShiftMinutes).
-        // 2. Tiempo Extra (TIEMPO_EXTRA_INICIO -> TIEMPO_EXTRA_FIN, o jornada de Sábado/Domingo):
-        //    - Únicamente se contabiliza y suma al KPI de "Horas Extra Autorizadas" si el administrador marcó el check box en Reportes.
         function computeAccumulatedMetrics(logsList) {
             var byEmployee = {};
             var byDate = {};
@@ -2160,18 +2144,6 @@ notify pgrst, 'reload schema';</pre>
                 var tB = parseLogTimestampMs(b);
                 if (!isNaN(tA) && !isNaN(tB) && tA !== tB) return tA - tB;
                 return ((a.date || '') + ' ' + (a.time || '')).localeCompare((b.date || '') + ' ' + (b.time || ''));
-            });
-
-            // Identificar qué colaborador+fecha tiene registros en el módulo de Tiempo Extra
-            var hasOvertimeModuleEntryByDay = {};
-            chronological.forEach(function(log) {
-                var t = String(log.type || '').toUpperCase();
-                if (isOvertimeRecordType(t)) {
-                    var eKey = (log.employeeId && String(log.employeeId).trim())
-                        ? String(log.employeeId).trim()
-                        : String(log.curp || log.employeeName || '').trim().toUpperCase();
-                    hasOvertimeModuleEntryByDay[eKey + '|' + log.date] = true;
-                }
             });
 
             chronological.forEach(function(log) {
@@ -2242,12 +2214,10 @@ notify pgrst, 'reload schema';</pre>
                                 isApproved
                             );
 
-                            // Descuento de 1 hora (60 min) de alimentos cuando la jornada bruta dura >= 6 horas
                             var mealDeduction = grossMins >= 360 ? MEAL_BREAK_MINUTES : 0;
                             var netWorkedMins = Math.max(0, grossMins - mealDeduction);
 
                             if (isWeekendShift) {
-                                // En sábado o domingo solo cuenta si el administrador confirmó con el check box
                                 if (weekendConfirmed) {
                                     empStat.overtimeMinutes += netWorkedMins;
                                     totalOvertimeMinutes += netWorkedMins;
@@ -2255,8 +2225,6 @@ notify pgrst, 'reload schema';</pre>
                                     if (byDate[dateKey]) byDate[dateKey].overtimeMinutes += netWorkedMins;
                                 }
                             } else {
-                                // Día hábil: topado a la jornada neta del colaborador (8h = 480m).
-                                // Si salió 20 min tarde (ej. 17:20 o 18:20) sin registro en módulo de Tiempo Extra, esos 20m NO suman como extra.
                                 var cappedOrdinaryMins = Math.min(netWorkedMins, schedInfo.netShiftMinutes);
                                 empStat.effectiveMinutes += cappedOrdinaryMins;
                                 empStat.pairs += 1;
@@ -2364,4 +2332,372 @@ notify pgrst, 'reload schema';</pre>
             document.getElementById('dash-overtime-time').textContent = formatDurationMinutes(metrics.totalOvertimeMinutes);
             document.getElementById('dash-overtime-sub').textContent = metrics.completedOvertimePairs + (metrics.completedOvertimePairs === 1 ? ' bloque extra autorizado' : ' bloques extra autorizados');
             document.getElementById('dash-avg-time').textContent = formatDurationMinutes(metrics.avgMinutes);
-            document.getElementById('dash-range-label').textContent = (fromDate && toDate) ? ('Rango: ' + fromDate + ' a ' + toDate) : (fromDate ? 'Desde
+            document.getElementById('dash-range-label').textContent = (fromDate && toDate) ? ('Rango: ' + fromDate + ' a ' + toDate) : (fromDate ? 'Desde: ' + fromDate : (toDate ? 'Hasta: ' + toDate : 'Todo el historial registrado'));
+            document.getElementById('dash-movements-count').textContent = String(metrics.movementsCount);
+            document.getElementById('dash-in-out-breakdown').textContent = metrics.ordinaryMarksCount + ' Ordinarios · ' + metrics.overtimeMarksCount + ' Tiempo Extra';
+            document.getElementById('dash-active-emps').textContent = String(metrics.activeEmployeesCount);
+            document.getElementById('dash-open-shifts').textContent = metrics.openShifts + (metrics.openShifts === 1 ? ' turno abierto' : ' turnos abiertos');
+
+            var pendingBadge = document.getElementById('dash-overtime-pending-badge');
+            if (pendingBadge) pendingBadge.textContent = metrics.pendingApprovalCount + ' pendientes de autorizar';
+
+            document.getElementById('dash-emp-rows-badge').textContent = metrics.employees.length + ' colaboradores';
+            var empContainer = document.getElementById('dash-employee-breakdown');
+            if (metrics.employees.length === 0) {
+                empContainer.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">No hay registros en el rango seleccionado.</p>';
+            } else {
+                var maxMins = Math.max.apply(null, metrics.employees.map(function(e) { return e.effectiveMinutes + e.overtimeMinutes; }).concat([1]));
+                empContainer.innerHTML = metrics.employees.map(function(item) {
+                    var totalEmpMins = item.effectiveMinutes + item.overtimeMinutes;
+                    var pct = Math.min(100, Math.round((totalEmpMins / maxMins) * 100));
+                    return '<div class="border border-slate-100 rounded-xl p-3 bg-slate-50/60 space-y-1.5">' +
+                        '<div class="flex items-center justify-between gap-2">' +
+                            '<div class="min-w-0">' +
+                                '<p class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + escapeHTML(item.name) + ' <span class="text-[11px] font-mono font-normal text-slate-500">(' + escapeHTML(item.scheduleLabel) + ')</span></p>' +
+                                '<p class="text-[11px] font-mono text-slate-500">Jornada neta: <strong class="text-slate-800">' + formatDurationMinutes(item.effectiveMinutes) + '</strong> (' + item.pairs + ' días) · ' +
+                                    '<span class="text-rose-700 font-semibold">Extra autorizado: ' + formatDurationMinutes(item.overtimeMinutes) + '</span>' +
+                                '</p>' +
+                            '</div>' +
+                            '<span class="text-xs sm:text-sm font-mono font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg shrink-0">' +
+                                formatDurationMinutes(totalEmpMins) +
+                            '</span>' +
+                        '</div>' +
+                        '<div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">' +
+                            '<div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ' + pct + '%"></div>' +
+                        '</div>' +
+                    '</div>';
+                }).join('');
+            }
+
+            document.getElementById('dash-days-badge').textContent = metrics.daily.length + (metrics.daily.length === 1 ? ' día' : ' días');
+            var dailyTbody = document.getElementById('dash-daily-tbody');
+            dailyTbody.innerHTML = metrics.daily.length === 0
+                ? '<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros en el rango.</td></tr>'
+                : metrics.daily.map(function(dItem) {
+                    var totalDay = dItem.effectiveMinutes + dItem.overtimeMinutes;
+                    return '<tr class="hover:bg-slate-50">' +
+                        '<td class="py-2 px-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(dItem.date) + '</td>' +
+                        '<td class="py-2 px-3 font-mono text-xs text-slate-600">' + dItem.movements + '</td>' +
+                        '<td class="py-2 px-3 font-mono text-xs font-bold text-right text-emerald-700 whitespace-nowrap">' + formatDurationMinutes(totalDay) + '</td>' +
+                    '</tr>';
+                }).join('');
+
+            renderReportsTable(filtered);
+        }
+
+        function renderReportsTable(preFilteredLogs) {
+            var tbody = document.getElementById('admin-reports-tbody');
+            if (!tbody) return;
+            var filtered = Array.isArray(preFilteredLogs) ? preFilteredLogs : getFilteredLogs();
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">No se encontraron registros que coincidan con los filtros seleccionados.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(function(log) {
+                var t = String(log.type || '').toUpperCase();
+                var isOtType = isOvertimeRecordType(t);
+                var isWknd = isWeekendDateISO(log.date);
+                var requiresAuthCheckbox = isOtType || isWknd;
+                var isApproved = Boolean(log.overtimeApproved || log.weekendOvertime);
+
+                var badgeClass = t === 'ENTRADA'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : (t === 'SALIDA'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800');
+
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+                var schedInfo = getEmployeeScheduleInfo(log);
+
+                var lateNote = '';
+                if (t === 'SALIDA' && !isWknd) {
+                    var exitMins = timeStrToMinutes(String(log.time || '').slice(0, 5));
+                    if (exitMins > schedInfo.endMinutes) {
+                        var diffLate = exitMins - schedInfo.endMinutes;
+                        lateNote = '<span class="block text-[10px] font-sans text-slate-400 mt-0.5">+' + diffLate + 'm sin reg. extra (no suma)</span>';
+                    }
+                }
+
+                var authCellHtml = requiresAuthCheckbox
+                    ? '<label class="inline-flex items-center justify-center gap-2 cursor-pointer select-none px-2.5 py-1 rounded-lg border ' +
+                        (isApproved ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-900') + '">' +
+                        '<input type="checkbox" ' + (isApproved ? 'checked ' : '') +
+                            'onchange="toggleOvertimeApproval(\'' + escapeHTML(log.id) + '\', this.checked)" ' +
+                            'class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">' +
+                        '<span class="text-[11px] font-bold">' + (isApproved ? 'Autorizado' : (isWknd ? getWeekendDayLabel(log.date) + ' (Autorizar)' : 'Autorizar Extra')) + '</span>' +
+                      '</label>'
+                    : '<span class="text-[11px] text-slate-400">Jornada ordinaria</span>';
+
+                return '<tr class="hover:bg-slate-50/80 transition-colors ' + (requiresAuthCheckbox ? 'bg-rose-50/20' : '') + '">' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + lateNote + '</td>' +
+                    '<td class="py-3 px-3.5 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-xs font-bold ' + badgeClass + '">' + escapeHTML(getMovementLabel(t)) + '</span></td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-indigo-700 whitespace-nowrap">' + escapeHTML(schedInfo.label) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.curp) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.nss) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap"><a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline">' + escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) + '</a></td>' +
+                    '<td class="py-3 px-3.5 text-center whitespace-nowrap">' + authCellHtml + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function openCsvRangeModal() {
+            var modal = document.getElementById('csv-range-modal');
+            var sortedDates = (state.logs || []).map(function(l) { return l.date; }).filter(Boolean).sort();
+            document.getElementById('csv-export-date-from').value = document.getElementById('filter-date-from').value || sortedDates[0] || new Date().toISOString().slice(0, 10);
+            document.getElementById('csv-export-date-to').value = document.getElementById('filter-date-to').value || sortedDates[sortedDates.length - 1] || new Date().toISOString().slice(0, 10);
+            var empSelect = document.getElementById('csv-export-employee');
+            empSelect.innerHTML = '<option value="">Todos los colaboradores</option>';
+            state.employees.forEach(function(emp) {
+                var opt = document.createElement('option');
+                opt.value = emp.id;
+                opt.textContent = emp.name + ' (' + emp.curp + ')';
+                empSelect.appendChild(opt);
+            });
+            document.getElementById('csv-range-error').classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeCsvRangeModal() {
+            var modal = document.getElementById('csv-range-modal');
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
+        function handleConfirmCsvRangeExport(e) {
+            e.preventDefault();
+            var fromVal = document.getElementById('csv-export-date-from').value;
+            var toVal = document.getElementById('csv-export-date-to').value;
+            var empVal = document.getElementById('csv-export-employee').value;
+            var errEl = document.getElementById('csv-range-error');
+            if (!fromVal || !toVal || fromVal > toVal) {
+                errEl.textContent = 'Selecciona un rango de fechas válido.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            var segmentedLogs = getFilteredLogs(fromVal, toVal, empVal);
+            if (segmentedLogs.length === 0) {
+                errEl.textContent = 'No hay registros en ese rango.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            closeCsvRangeModal();
+            saveSegmentedAttendanceCSV(segmentedLogs, fromVal, toVal);
+        }
+
+        function saveSegmentedAttendanceCSV(recordsList, dateFrom, dateTo) {
+            var headers = ['ID Registro', 'Fecha', 'Hora', 'Movimiento', 'Nombre Completo', 'Horario Asignado', 'Tiempo Extra Autorizado', 'CURP', 'NSS', 'Telefono', 'Latitud', 'Longitud', 'Enlace Google Maps'];
+            var escapeCSV = function(val) { return '"' + String(val !== null && val !== undefined ? val : '').replace(/"/g, '""') + '"'; };
+            var dataLines = recordsList.map(function(log) {
+                var schedInfo = getEmployeeScheduleInfo(log);
+                var mapsUrl = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+                var isApproved = Boolean(log.overtimeApproved || log.weekendOvertime);
+                return [
+                    log.id, log.date, log.time, getMovementLabel(log.type),
+                    log.employeeName, schedInfo.label, isApproved ? 'Autorizado' : 'No',
+                    log.curp, log.nss, log.phone || '', log.lat, log.lng, mapsUrl
+                ].map(escapeCSV).join(',');
+            });
+            var csvContent = '\uFEFF' + [headers.map(escapeCSV).join(',')].concat(dataLines).join('\r\n');
+            var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            var filename = 'SIKAT_Reporte_' + dateFrom + '_a_' + dateTo + '.csv';
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+            showToast('Reporte CSV descargado (' + filename + ').', 'success');
+        }
+
+        function handleAddAdminUser(e) {
+            e.preventDefault();
+            var fullName = document.getElementById('adm-input-fullname').value.trim();
+            var username = document.getElementById('adm-input-username').value.trim();
+            var password = document.getElementById('adm-input-password').value;
+            if (!fullName || !username || password.length < 6) return;
+            state.admins.push({ id: 'ADM-' + Date.now(), fullName: fullName, username: username, password: password, role: 'Administrador', createdAt: new Date().toISOString().slice(0, 10) });
+            saveAdmins();
+            renderAdminUsersTable();
+            document.getElementById('form-add-admin').reset();
+            showToast('Administrador "' + username + '" guardado.', 'success');
+        }
+
+        function confirmDeleteAdminUser(adminId) {
+            if (!state.currentAdmin || state.admins.length <= 1) return;
+            openConfirmModal('Eliminar administrador', '¿Eliminar este usuario administrador?', function() {
+                state.admins = state.admins.filter(function(a) { return a.id !== adminId; });
+                saveAdmins();
+                renderAdminUsersTable();
+            });
+        }
+
+        function renderAdminUsersTable() {
+            var tbody = document.getElementById('admin-users-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = state.admins.map(function(adm) {
+                return '<tr><td class="py-3 px-4 font-semibold">' + escapeHTML(adm.fullName) + '</td><td class="py-3 px-4 font-mono text-xs text-indigo-700">' + escapeHTML(adm.username) + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(adm.createdAt || '--') + '</td><td class="py-3 px-4 text-right">' + (state.admins.length > 1 ? '<button type="button" onclick="confirmDeleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700">Eliminar</button>' : '<span class="text-xs text-slate-400">Principal</span>') + '</td></tr>';
+            }).join('');
+        }
+
+        function renderSupabaseConfigUI() {
+            var urlInput = document.getElementById('supabase-url-input');
+            var keyInput = document.getElementById('supabase-key-input');
+            var badge = document.getElementById('cloud-sync-status-badge');
+            var miniIndicator = document.getElementById('cloud-mini-indicator');
+            if (urlInput) urlInput.value = state.supabaseUrl || '';
+            if (keyInput) keyInput.value = state.supabaseKey || '';
+            if (isSupabaseConfigured()) {
+                if (badge) { badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800'; badge.textContent = '● Conectado a Supabase'; }
+                if (miniIndicator) miniIndicator.textContent = 'Nube conectada';
+            }
+        }
+
+        function saveSupabaseConfig() {
+            var url = normalizeSupabaseUrl(document.getElementById('supabase-url-input').value);
+            var key = document.getElementById('supabase-key-input').value.trim();
+            if (!url || !key) return;
+            state.supabaseUrl = url; state.supabaseKey = key;
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, url);
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, key);
+            renderSupabaseConfigUI();
+            syncWithSupabase(true);
+        }
+
+        function clearSupabaseConfig() {
+            state.supabaseUrl = ''; state.supabaseKey = '';
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL);
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
+            renderSupabaseConfigUI();
+        }
+
+        function supabaseRequest(path, method, bodyObj, extraHeaders) {
+            var endpoint = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/' + path;
+            var headers = { 'apikey': state.supabaseKey, 'Authorization': 'Bearer ' + state.supabaseKey, 'Content-Type': 'application/json' };
+            if (state.currentAdmin) { headers['x-sikat-admin-user'] = state.currentAdmin.username; headers['x-sikat-admin-pass'] = state.currentAdmin.password; }
+            if (extraHeaders) Object.keys(extraHeaders).forEach(function(k) { headers[k] = extraHeaders[k]; });
+            var opts = { method: method || 'GET', headers: headers };
+            if (bodyObj !== undefined && bodyObj !== null) opts.body = JSON.stringify(bodyObj);
+            return fetch(endpoint, opts).then(function(res) {
+                if (!res.ok) return res.text().then(function(t) { throw new Error('HTTP ' + res.status + ': ' + t); });
+                if (res.status === 204) return null;
+                return res.text().then(function(t) { return t ? JSON.parse(t) : null; });
+            });
+        }
+
+        function syncWithSupabase(showMessages) {
+            if (!isSupabaseConfigured()) return;
+            Promise.all([
+                supabaseRequest('colaboradores?select=*', 'GET'),
+                supabaseRequest('usuarios_admin?select=*', 'GET'),
+                supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
+            ]).then(function(results) {
+                var remoteEmployees = Array.isArray(results[0]) ? results[0] : [];
+                var remoteLogs = Array.isArray(results[2]) ? results[2] : [];
+                var localEmpById = {};
+                state.employees.forEach(function(le) { localEmpById[le.id] = le; });
+
+                if (remoteEmployees.length > 0) {
+                    state.employees = remoteEmployees.map(function(r) {
+                        var loc = localEmpById[r.id] || {};
+                        return {
+                            id: r.id,
+                            name: r.name,
+                            curp: r.curp,
+                            phone: r.phone || '',
+                            nss: r.nss,
+                            shiftStart: normalizeShiftTime(r.shift_start || loc.shiftStart, '08:00'),
+                            shiftEnd: normalizeShiftTime(r.shift_end || loc.shiftEnd, '17:00'),
+                            accessCode: r.access_code || loc.accessCode || generateRandomAccessCode(),
+                            active: r.active !== false,
+                            createdAt: r.created_at || ''
+                        };
+                    });
+                    saveEmployees();
+                }
+
+                var localLogById = {};
+                state.logs.forEach(function(ll) { localLogById[ll.id] = ll; });
+                if (remoteLogs.length > 0) {
+                    state.logs = remoteLogs.map(function(r) {
+                        var locL = localLogById[r.id] || {};
+                        var approved = (r.overtime_approved !== undefined || r.weekend_overtime !== undefined)
+                            ? Boolean(r.overtime_approved || r.weekend_overtime)
+                            : Boolean(locL.overtimeApproved || locL.weekendOvertime);
+                        return {
+                            id: r.id,
+                            date: r.date,
+                            time: r.time,
+                            type: r.type,
+                            employeeId: r.employee_id || '',
+                            employeeName: r.employee_name,
+                            curp: r.curp,
+                            nss: r.nss,
+                            phone: r.phone || '',
+                            lat: r.lat,
+                            lng: r.lng,
+                            accuracy: r.accuracy || 0,
+                            mapsUrl: r.maps_url || '',
+                            overtimeApproved: approved,
+                            weekendOvertime: approved
+                        };
+                    });
+                    saveLogs();
+                }
+
+                populateEmployeeDropdowns();
+                renderRecentLogs();
+                if (state.currentAdmin) {
+                    renderAdminEmployeesTable();
+                    renderReportsDashboardAndTable();
+                }
+                if (showMessages) showToast('Sincronizado con Supabase.', 'success');
+            }).catch(function(err) {
+                if (showMessages) showToast('Error Supabase: ' + err.message, 'error');
+            });
+        }
+
+        function openConfirmModal(title, message, onAccept) {
+            state.pendingConfirmCallback = onAccept;
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+            document.getElementById('confirm-modal-accept').onclick = function() {
+                var cb = state.pendingConfirmCallback;
+                state.pendingConfirmCallback = null;
+                closeConfirmModal();
+                if (typeof cb === 'function') cb();
+            };
+            var modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeConfirmModal() {
+            var modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+
+        function showToast(message, type) {
+            var container = document.getElementById('toast-container');
+            if (!container) return;
+            var styles = { success: 'bg-emerald-900 text-white border-emerald-700', error: 'bg-rose-900 text-white border-rose-700', info: 'bg-slate-900 text-white border-slate-700' };
+            var toast = document.createElement('div');
+            toast.className = 'pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg animate-fade-in ' + (styles[type] || styles.info);
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(function() { toast.remove(); }, 3600);
+        }
+
+        function escapeHTML(str) {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
