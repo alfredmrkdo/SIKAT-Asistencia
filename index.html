@@ -178,7 +178,7 @@
                         <label for="employee-select" class="block text-sm font-semibold text-slate-700 mb-1.5">
                             Colaborador Activo (Nombre completo)
                         </label>
-                        <select id="employee-select" onchange="handleEmployeeSelect()"
+                        <select id="employee-select" onchange="handleEmployeeSelect('main')"
                             class="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
                             <option value="">-- Selecciona un colaborador registrado --</option>
                         </select>
@@ -323,7 +323,7 @@
                                         </span>
                                     </div>
                                     <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-                                        Habilitado únicamente <strong>a partir de que finaliza tu horario laboral</strong> (ej. 17:00 o 18:00 hrs) o en fin de semana. Si sales 20 minutos tarde sin registrar aquí tu tiempo extra, esos minutos no se acumulan.
+                                        Habilitado únicamente <strong>a partir de que finaliza tu horario laboral</strong> (ej. 17:00 o 18:00 hrs) o en fin de semana.
                                     </p>
                                 </div>
                             </div>
@@ -332,8 +332,21 @@
                             </span>
                         </div>
 
-                        <div id="overtime-module-status-banner" class="bg-white border border-rose-200/80 rounded-xl px-4 py-2.5 text-xs text-slate-700 font-medium">
-                            Selecciona tu nombre, activa el GPS e ingresa tu código personal para validar el horario de tiempo extra.
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center bg-white border border-rose-200/80 rounded-xl p-3.5">
+                            <div class="md:col-span-5">
+                                <label for="overtime-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Colaborador para Tiempo Extra
+                                </label>
+                                <select id="overtime-employee-select" onchange="handleEmployeeSelect('overtime')"
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition-all">
+                                    <option value="">-- Selecciona un colaborador registrado --</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-7">
+                                <p id="overtime-module-status-banner" class="text-xs text-slate-700 font-medium">
+                                    Selecciona tu nombre, activa el GPS e ingresa tu código personal para validar el horario de tiempo extra.
+                                </p>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -403,7 +416,7 @@
                     <button type="button" onclick="closeMyRecordsView()"
                         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-all self-start sm:self-center shrink-0">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m7 7h18"/>
                         </svg>
                         <span>Volver al Checador</span>
                     </button>
@@ -499,7 +512,7 @@
                         <button type="button" onclick="returnToChecker()"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-all">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m7 7h18"/>
                             </svg>
                             <span>Ir al Checador</span>
                         </button>
@@ -771,7 +784,7 @@
 
                     <div class="bg-rose-50/80 border border-rose-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-950">
                         <span>
-                            <strong>Confirmación Administrativa de Tiempo Extra:</strong> Los registros capturados en el módulo de Tiempo Extra (o en Sábado/Domingo) requieren que marques la casilla <em>Autorizar Tiempo Extra</em> para sumarse al dashboard. Los minutos posteriores a la salida ordinaria sin registro en dicho módulo se ignoran automáticamente.
+                            <strong>Confirmación Administrativa de Tiempo Extra:</strong> Los registros capturados en el módulo de Tiempo Extra (o en Sábado/Domingo) requieren que marques la casilla <em>Autorizar Tiempo Extra</em> para sumarse al dashboard.
                         </span>
                         <span id="dash-overtime-pending-badge" class="font-mono font-bold bg-white border border-rose-300 px-2.5 py-0.5 rounded-full text-rose-800 shrink-0">
                             0 pendientes de autorizar
@@ -1418,24 +1431,48 @@ notify pgrst, 'reload schema';</pre>
 
         function populateEmployeeDropdowns() {
             var selectEl = document.getElementById('employee-select');
+            var overtimeSelectEl = document.getElementById('overtime-employee-select');
             var filterSelectEl = document.getElementById('filter-employee-select');
             var myRecordsSelectEl = document.getElementById('my-records-employee-select');
+            var noActiveHint = document.getElementById('no-active-employees-hint');
             var activeEmployees = state.employees.filter(function(emp) { return Boolean(emp.active); });
 
-            if (selectEl) {
-                var currentVal = selectEl.value;
-                selectEl.innerHTML = '<option value="">-- Selecciona un colaborador registrado --</option>';
+            if (noActiveHint) {
+                noActiveHint.classList.toggle('hidden', activeEmployees.length > 0);
+            }
+
+            var fillActiveSelect = function(el, placeholderText, preferredVal) {
+                if (!el) return;
+                el.innerHTML = '<option value="">' + escapeHTML(placeholderText) + '</option>';
                 activeEmployees.forEach(function(emp) {
+                    var schedInfo = getEmployeeScheduleInfo(emp);
                     var opt = document.createElement('option');
                     opt.value = emp.id;
-                    opt.textContent = emp.name;
-                    selectEl.appendChild(opt);
+                    opt.textContent = emp.name + ' (' + schedInfo.label + ')';
+                    el.appendChild(opt);
                 });
-                if (currentVal && activeEmployees.some(function(e) { return e.id === currentVal; })) selectEl.value = currentVal;
-                else clearSelectedEmployee();
+                if (preferredVal && activeEmployees.some(function(e) { return e.id === preferredVal; })) {
+                    el.value = preferredVal;
+                } else {
+                    el.value = '';
+                }
+            };
+
+            var currentMainVal = selectEl ? selectEl.value : '';
+            var currentOtVal = overtimeSelectEl ? overtimeSelectEl.value : '';
+            var chosenId = currentMainVal || currentOtVal || (state.selectedEmployee ? state.selectedEmployee.id : '');
+
+            fillActiveSelect(selectEl, '-- Selecciona un colaborador registrado --', chosenId);
+            fillActiveSelect(overtimeSelectEl, '-- Selecciona un colaborador para tiempo extra --', chosenId);
+
+            if (chosenId && activeEmployees.some(function(e) { return e.id === chosenId; })) {
+                applySelectedEmployeeById(chosenId);
+            } else {
+                clearSelectedEmployee();
             }
 
             if (myRecordsSelectEl) {
+                var prevMyVal = myRecordsSelectEl.value;
                 myRecordsSelectEl.innerHTML = '<option value="">-- Selecciona tu nombre --</option>';
                 activeEmployees.forEach(function(emp) {
                     var opt = document.createElement('option');
@@ -1443,6 +1480,9 @@ notify pgrst, 'reload schema';</pre>
                     opt.textContent = emp.name;
                     myRecordsSelectEl.appendChild(opt);
                 });
+                if (prevMyVal && activeEmployees.some(function(e) { return e.id === prevMyVal; })) {
+                    myRecordsSelectEl.value = prevMyVal;
+                }
             }
 
             if (filterSelectEl) {
@@ -1456,6 +1496,7 @@ notify pgrst, 'reload schema';</pre>
                 });
                 if (prevFilter) filterSelectEl.value = prevFilter;
             }
+
             updateActionButtonsState();
         }
 
@@ -1465,15 +1506,22 @@ notify pgrst, 'reload schema';</pre>
             return clean.slice(0, 10) + '*'.repeat(Math.max(clean.length - 10, 0));
         }
 
-        function handleEmployeeSelect() {
-            var empId = (document.getElementById('employee-select') || {}).value || '';
-            if (!empId) { clearSelectedEmployee(); return; }
+        function applySelectedEmployeeById(empId) {
             var emp = state.employees.find(function(e) { return e.id === empId && Boolean(e.active); });
-            if (!emp) { clearSelectedEmployee(); return; }
+            if (!emp) {
+                clearSelectedEmployee();
+                return;
+            }
 
             var schedInfo = getEmployeeScheduleInfo(emp);
             var maskedCurp = maskCurpFirst10(emp.curp);
             state.selectedEmployee = emp;
+
+            var mainSelect = document.getElementById('employee-select');
+            var otSelect = document.getElementById('overtime-employee-select');
+            if (mainSelect && mainSelect.value !== emp.id) mainSelect.value = emp.id;
+            if (otSelect && otSelect.value !== emp.id) otSelect.value = emp.id;
+
             document.getElementById('employee-curp-display').value = maskedCurp;
             var parts = emp.name.trim().split(/\s+/);
             var initials = ((parts[0] && parts[0][0]) || '') + ((parts[1] && parts[1][0]) || '');
@@ -1483,6 +1531,18 @@ notify pgrst, 'reload schema';</pre>
             document.getElementById('emp-schedule-badge').textContent = 'Horario: ' + schedInfo.label;
             document.getElementById('verified-employee-card').classList.remove('hidden');
             updateActionButtonsState();
+        }
+
+        function handleEmployeeSelect(source) {
+            var sourceEl = source === 'overtime'
+                ? document.getElementById('overtime-employee-select')
+                : document.getElementById('employee-select');
+            var empId = sourceEl ? sourceEl.value : '';
+            if (!empId) {
+                clearSelectedEmployee();
+                return;
+            }
+            applySelectedEmployeeById(empId);
         }
 
         function generateRandomAccessCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
@@ -1538,10 +1598,12 @@ notify pgrst, 'reload schema';</pre>
         function clearSelectedEmployee() {
             state.selectedEmployee = null;
             var selectEl = document.getElementById('employee-select');
+            var overtimeSelectEl = document.getElementById('overtime-employee-select');
             var curpDisplayEl = document.getElementById('employee-curp-display');
             var codeInputEl = document.getElementById('employee-code-input');
             var cardEl = document.getElementById('verified-employee-card');
             if (selectEl) selectEl.value = '';
+            if (overtimeSelectEl) overtimeSelectEl.value = '';
             if (curpDisplayEl) curpDisplayEl.value = '';
             if (codeInputEl) codeInputEl.value = '';
             if (cardEl) cardEl.classList.add('hidden');
@@ -1636,17 +1698,17 @@ notify pgrst, 'reload schema';</pre>
 
             if (otBanner) {
                 if (!matchedEmployee) {
-                    otBanner.className = 'bg-white border border-rose-200/80 rounded-xl px-4 py-2.5 text-xs text-slate-600 font-medium';
+                    otBanner.className = 'text-xs text-slate-600 font-medium';
                     otBanner.textContent = 'Selecciona tu nombre, activa el GPS e ingresa tu código personal para validar el horario de tiempo extra.';
                 } else if (!otCheck.eligible) {
-                    otBanner.className = 'bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-900 font-semibold';
+                    otBanner.className = 'text-xs text-amber-900 font-semibold';
                     otBanner.textContent = otCheck.reason;
                 } else if (!baseAuthReady) {
-                    otBanner.className = 'bg-white border border-rose-200 rounded-xl px-4 py-2.5 text-xs text-rose-800 font-semibold';
-                    otBanner.textContent = 'Horario de tiempo extra disponible. Activa el GPS e ingresa tu código de 4 dígitos para registrar.';
+                    otBanner.className = 'text-xs text-rose-800 font-semibold';
+                    otBanner.textContent = 'Horario de tiempo extra disponible para ' + matchedEmployee.name + '. Activa el GPS e ingresa tu código de 4 dígitos para registrar.';
                 } else {
-                    otBanner.className = 'bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs text-emerald-900 font-semibold';
-                    otBanner.textContent = '✓ Listo para registrar Tiempo Extra. Deberá ser confirmado con check box por el administrador en Reportes.';
+                    otBanner.className = 'text-xs text-emerald-900 font-semibold';
+                    otBanner.textContent = '✓ Listo para registrar Tiempo Extra (' + matchedEmployee.name + '). Deberá ser confirmado con check box por el administrador en Reportes.';
                 }
             }
         }
@@ -2410,15 +2472,6 @@ notify pgrst, 'reload schema';</pre>
                 var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
                 var schedInfo = getEmployeeScheduleInfo(log);
 
-                var lateNote = '';
-                if (t === 'SALIDA' && !isWknd) {
-                    var exitMins = timeStrToMinutes(String(log.time || '').slice(0, 5));
-                    if (exitMins > schedInfo.endMinutes) {
-                        var diffLate = exitMins - schedInfo.endMinutes;
-                        lateNote = '<span class="block text-[10px] font-sans text-slate-400 mt-0.5">+' + diffLate + 'm sin reg. extra (no suma)</span>';
-                    }
-                }
-
                 var authCellHtml = requiresAuthCheckbox
                     ? '<label class="inline-flex items-center justify-center gap-2 cursor-pointer select-none px-2.5 py-1 rounded-lg border ' +
                         (isApproved ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-900') + '">' +
@@ -2431,7 +2484,7 @@ notify pgrst, 'reload schema';</pre>
 
                 return '<tr class="hover:bg-slate-50/80 transition-colors ' + (requiresAuthCheckbox ? 'bg-rose-50/20' : '') + '">' +
                     '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
-                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + lateNote + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
                     '<td class="py-3 px-3.5 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-xs font-bold ' + badgeClass + '">' + escapeHTML(getMovementLabel(t)) + '</span></td>' +
                     '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
                     '<td class="py-3 px-3.5 font-mono text-xs text-indigo-700 whitespace-nowrap">' + escapeHTML(schedInfo.label) + '</td>' +
