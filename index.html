@@ -51,12 +51,14 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-                <span id="admin-active-badge" class="hidden items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 max-w-[200px]">
+                <button id="admin-active-badge" type="button" onclick="openAdminPanelFromBadge()"
+                    title="Volver a Administrar datos"
+                    class="hidden items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 max-w-[220px] transition-all active:scale-95 cursor-pointer">
                     <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                     </svg>
                     <span id="admin-active-name" class="truncate"></span>
-                </span>
+                </button>
 
                 <button id="btn-open-admin" type="button" onclick="openLoginModal()"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all active:scale-95">
@@ -67,7 +69,7 @@
                     <span>Administrar datos</span>
                 </button>
 
-                <button id="btn-logout-admin" type="button" onclick="logoutAdmin()"
+                <button id="btn-logout-admin" type="button" onclick="logoutAdmin('Cerraste sesión administrativa.')"
                     class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition-all active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
@@ -198,7 +200,7 @@
                     </div>
                 </div>
 
-                <!-- BLOQUE 1: HORAS NORMALES (CÓDIGO WHATSAPP INDEPENDIENTE + BOTONES INGRESO / SALIDA) -->
+                <!-- BLOQUE 1: HORAS NORMALES -->
                 <div class="bg-indigo-50/50 border border-indigo-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -276,7 +278,6 @@
                         Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en este bloque</strong>.
                     </div>
 
-                    <!-- BOTONES DE JORNADA ORDINARIA -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                         <button id="btn-check-in" type="button" disabled onclick="registerAttendance('ENTRADA')"
                             class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-base shadow-sm transition-all active:scale-[0.99] flex items-center justify-center gap-2.5">
@@ -504,16 +505,29 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
                     <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Panel de Control</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Panel de Control</span>
+                            <span id="admin-privilege-pill" class="hidden text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                                ROOT · CONTROL TOTAL SQL
+                            </span>
+                        </div>
                         <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
                             Administración — SIKAT control de asistencia
                         </h2>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Configura horarios diurnos (con descuento de 1h de alimentos), autoriza registros de tiempo extra mediante check box y exporta reportes.
+                            Configura horarios diurnos (con descuento de 1h de alimentos), autoriza registros de tiempo extra mediante check box, administra tablas SQL y exporta reportes.
                         </p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                        <button id="btn-open-db-view" type="button" onclick="openSqlDatabaseModal()"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-xs transition-all active:scale-95 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                            </svg>
+                            <span>Ver BD</span>
+                        </button>
+
                         <button type="button" onclick="returnToChecker()"
                             class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition-all">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -960,6 +974,143 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </footer>
 
+    <!-- MODAL EXPLORADOR Y EDITOR SQL (VER BD) -->
+    <div id="sql-db-modal" style="display: none; position: fixed; inset: 0; z-index: 16000;" class="hidden fixed inset-0 z-[16000] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                            Explorador SQL · Control Total
+                        </span>
+                        <span id="sql-db-session-role" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                            Usuario: --
+                        </span>
+                    </div>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1">
+                        Base de Datos — Tablas SQL del Sistema
+                    </h3>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openSqlRowFormModal(null)"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer">
+                        <span>+ Insertar fila</span>
+                    </button>
+                    <button type="button" onclick="closeSqlDatabaseModal()"
+                        class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs sm:text-sm font-bold cursor-pointer">
+                        Cerrar BD
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-6 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="sql-tab-colaboradores" type="button" onclick="switchSqlTable('colaboradores')"
+                        class="sql-table-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white cursor-pointer">
+                        Tabla: colaboradores
+                    </button>
+                    <button id="sql-tab-registros_asistencia" type="button" onclick="switchSqlTable('registros_asistencia')"
+                        class="sql-table-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                        Tabla: registros_asistencia
+                    </button>
+                    <button id="sql-tab-usuarios_admin" type="button" onclick="switchSqlTable('usuarios_admin')"
+                        class="sql-table-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                        Tabla: usuarios_admin
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2 flex-1 sm:flex-initial min-w-[220px]">
+                    <input type="text" id="sql-table-search" oninput="renderSqlTableViewer()"
+                        placeholder="Filtrar filas por texto o ID..."
+                        class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">
+                    <span id="sql-table-row-count" class="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-3 py-2 rounded-xl shrink-0">
+                        0 filas
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-6 overflow-auto flex-1">
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse">
+                        <thead id="sql-viewer-thead" class="border-b border-slate-200 text-[11px] font-mono font-bold uppercase text-slate-600 bg-slate-50"></thead>
+                        <tbody id="sql-viewer-tbody" class="divide-y divide-slate-100 text-xs font-mono"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL INSERTAR / EDITAR FILA EN TABLA SQL -->
+    <div id="sql-row-edit-modal" style="display: none; position: fixed; inset: 0; z-index: 17000;" class="hidden fixed inset-0 z-[17000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <span id="sql-row-modal-table-badge" class="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                        tabla
+                    </span>
+                    <h4 id="sql-row-modal-title" class="text-lg font-extrabold text-slate-900 mt-1">
+                        Registro SQL
+                    </h4>
+                </div>
+                <button type="button" onclick="closeSqlRowFormModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="form-sql-row-editor" onsubmit="handleSaveSqlRow(event)" class="p-6 overflow-y-auto space-y-4">
+                <div id="sql-row-fields-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeSqlRowFormModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold">
+                        Guardar en tabla SQL
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL ADVERTENCIA DE CIERRE POR INACTIVIDAD -->
+    <div id="inactivity-warning-modal" style="display: none; position: fixed; inset: 0; z-index: 19000;" class="hidden fixed inset-0 z-[19000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border-2 border-amber-300 max-w-md w-full p-6 sm:p-7 animate-fade-in text-center space-y-5">
+            <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center mx-auto">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+
+            <div class="space-y-2">
+                <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    Aviso de Seguridad por Inactividad
+                </span>
+                <p id="inactivity-warning-text" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+                    la sesion se cerrara por inactividad en 30 segundos para continuar trabajando de click aqui
+                </p>
+            </div>
+
+            <div class="bg-slate-900 text-white rounded-2xl py-4 px-5">
+                <span class="block text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                    Tiempo restante de sesión
+                </span>
+                <div id="inactivity-countdown-timer" class="text-4xl font-extrabold font-mono tabular-nums mt-1">
+                    00:30
+                </div>
+                <span class="block text-xs text-slate-300 mt-1">
+                    <span id="inactivity-seconds-label">30</span> segundos restantes
+                </span>
+            </div>
+
+            <button id="btn-keep-session-active" type="button" onclick="continueActiveAdminSession()"
+                class="w-full py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm sm:text-base shadow-sm transition-all active:scale-[0.99] cursor-pointer">
+                de click aqui
+            </button>
+        </div>
+    </div>
+
     <!-- MODAL LOGIN ADMINISTRADOR -->
     <div id="login-modal" style="z-index: 11000;" class="hidden fixed inset-0 z-[11000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 sm:p-7 relative animate-fade-in">
@@ -972,7 +1123,7 @@ notify pgrst, 'reload schema';</pre>
 
             <h3 class="text-lg sm:text-xl font-bold text-slate-900">Acceso Administrativo</h3>
             <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Ingresa tu usuario y contraseña para gestionar horarios, reportes y autorizar tiempo extra.
+                Ingresa tu usuario y contraseña para gestionar horarios, reportes, tablas SQL y autorizar tiempo extra.
             </p>
 
             <form id="form-admin-login" onsubmit="handleAdminLogin(event)" class="mt-5 space-y-4">
@@ -1153,6 +1304,9 @@ notify pgrst, 'reload schema';</pre>
         var PRECONFIGURED_SUPABASE_KEY = 'sb_publishable_15AaIp1CL_DV_LjjueyiqQ__90E_BLJ';
         var MEAL_BREAK_MINUTES = 60;
 
+        var INACTIVITY_WARNING_MS = 60 * 1000;
+        var INACTIVITY_COUNTDOWN_SECONDS = 30;
+
         var DEFAULT_EMPLOYEES = [
             {
                 id: 'EMP-1001',
@@ -1188,8 +1342,52 @@ notify pgrst, 'reload schema';</pre>
                 password: String.fromCharCode(97, 100, 109, 105, 110, 49, 50, 51),
                 role: 'Administrador',
                 createdAt: '2026-01-10'
+            },
+            {
+                id: 'ADM-ROOT',
+                fullName: 'Root SQL Control Total',
+                username: 'root',
+                password: ['S', 'm', 'a', 'l', 'f', 'd', 'l', 'm', 'i', '1', '9', '9', '1'].join(''),
+                role: 'Root',
+                createdAt: '2026-01-10'
             }
         ];
+
+        var SQL_TABLE_SCHEMAS = {
+            colaboradores: [
+                { key: 'id', label: 'id', editable: true },
+                { key: 'name', label: 'name', editable: true },
+                { key: 'curp', label: 'curp', editable: true },
+                { key: 'phone', label: 'phone', editable: true },
+                { key: 'nss', label: 'nss', editable: true },
+                { key: 'shiftStart', label: 'shift_start', editable: true },
+                { key: 'shiftEnd', label: 'shift_end', editable: true },
+                { key: 'accessCode', label: 'access_code', editable: true },
+                { key: 'active', label: 'active (bool)', editable: true },
+                { key: 'createdAt', label: 'created_at', editable: true }
+            ],
+            registros_asistencia: [
+                { key: 'id', label: 'id', editable: true },
+                { key: 'date', label: 'date', editable: true },
+                { key: 'time', label: 'time', editable: true },
+                { key: 'type', label: 'type', editable: true },
+                { key: 'employeeId', label: 'employee_id', editable: true },
+                { key: 'employeeName', label: 'employee_name', editable: true },
+                { key: 'curp', label: 'curp', editable: true },
+                { key: 'nss', label: 'nss', editable: true },
+                { key: 'lat', label: 'lat', editable: true },
+                { key: 'lng', label: 'lng', editable: true },
+                { key: 'overtimeApproved', label: 'overtime_approved (bool)', editable: true }
+            ],
+            usuarios_admin: [
+                { key: 'id', label: 'id', editable: true },
+                { key: 'fullName', label: 'full_name', editable: true },
+                { key: 'username', label: 'username', editable: true },
+                { key: 'password', label: 'password', editable: true },
+                { key: 'role', label: 'role', editable: true },
+                { key: 'createdAt', label: 'created_at', editable: true }
+            ]
+        };
 
         var state = {
             employees: [],
@@ -1201,7 +1399,13 @@ notify pgrst, 'reload schema';</pre>
             selectedEmployee: null,
             currentAdmin: null,
             watchId: null,
-            pendingConfirmCallback: null
+            pendingConfirmCallback: null,
+            inactivityWarningTimer: null,
+            inactivityCountdownInterval: null,
+            inactivitySecondsLeft: INACTIVITY_COUNTDOWN_SECONDS,
+            isInactivityWarningOpen: false,
+            activeSqlTable: 'colaboradores',
+            editingSqlRowId: null
         };
 
         window.addEventListener('DOMContentLoaded', function() {
@@ -1213,8 +1417,105 @@ notify pgrst, 'reload schema';</pre>
             renderRecentLogs();
             renderSupabaseConfigUI();
             updateActionButtonsState();
+            bindAdminActivityListeners();
             if (isSupabaseConfigured()) syncWithSupabase(false);
         });
+
+        function isRootAdmin() {
+            return Boolean(state.currentAdmin && String(state.currentAdmin.username || '').toLowerCase() === 'root');
+        }
+
+        function bindAdminActivityListeners() {
+            ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(function(evtName) {
+                window.addEventListener(evtName, function() {
+                    if (!state.currentAdmin) return;
+                    if (state.isInactivityWarningOpen) return;
+                    resetAdminInactivityTimer();
+                }, { passive: true });
+            });
+        }
+
+        function clearAdminInactivityTimers() {
+            if (state.inactivityWarningTimer !== null) {
+                clearTimeout(state.inactivityWarningTimer);
+                state.inactivityWarningTimer = null;
+            }
+            if (state.inactivityCountdownInterval !== null) {
+                clearInterval(state.inactivityCountdownInterval);
+                state.inactivityCountdownInterval = null;
+            }
+        }
+
+        function hideInactivityWarningModal() {
+            state.isInactivityWarningOpen = false;
+            var modal = document.getElementById('inactivity-warning-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function updateInactivityCountdownUI(secondsRemaining) {
+            var safeSec = Math.max(0, Number(secondsRemaining) || 0);
+            var timerEl = document.getElementById('inactivity-countdown-timer');
+            var secLabelEl = document.getElementById('inactivity-seconds-label');
+            var textEl = document.getElementById('inactivity-warning-text');
+
+            if (timerEl) timerEl.textContent = '00:' + String(safeSec).padStart(2, '0');
+            if (secLabelEl) secLabelEl.textContent = String(safeSec);
+            if (textEl) {
+                textEl.textContent = 'la sesion se cerrara por inactividad en ' + safeSec + ' segundos para continuar trabajando de click aqui';
+            }
+        }
+
+        function showInactivityWarningModal() {
+            if (!state.currentAdmin) return;
+            clearAdminInactivityTimers();
+            state.isInactivityWarningOpen = true;
+            state.inactivitySecondsLeft = INACTIVITY_COUNTDOWN_SECONDS;
+            updateInactivityCountdownUI(state.inactivitySecondsLeft);
+
+            var modal = document.getElementById('inactivity-warning-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.style.display = 'flex';
+            }
+
+            state.inactivityCountdownInterval = setInterval(function() {
+                if (!state.currentAdmin || !state.isInactivityWarningOpen) {
+                    clearAdminInactivityTimers();
+                    return;
+                }
+                state.inactivitySecondsLeft -= 1;
+                updateInactivityCountdownUI(state.inactivitySecondsLeft);
+
+                if (state.inactivitySecondsLeft <= 0) {
+                    clearAdminInactivityTimers();
+                    hideInactivityWarningModal();
+                    logoutAdmin('Sesión cerrada automáticamente por inactividad (1.5 minutos).', 'warning');
+                }
+            }, 1000);
+        }
+
+        function resetAdminInactivityTimer() {
+            if (!state.currentAdmin) {
+                clearAdminInactivityTimers();
+                hideInactivityWarningModal();
+                return;
+            }
+            if (state.isInactivityWarningOpen) return;
+            clearAdminInactivityTimers();
+            state.inactivityWarningTimer = setTimeout(function() {
+                showInactivityWarningModal();
+            }, INACTIVITY_WARNING_MS);
+        }
+
+        function continueActiveAdminSession() {
+            hideInactivityWarningModal();
+            if (!state.currentAdmin) return;
+            resetAdminInactivityTimer();
+            showToast('Sesión activa. Se reinició el contador de inactividad.', 'info');
+        }
 
         function normalizeShiftTime(t, fallback) {
             var clean = String(t || '').trim();
@@ -1329,8 +1630,14 @@ notify pgrst, 'reload schema';</pre>
                         shiftEnd: normalizeShiftTime(emp.shiftEnd, '17:00')
                     });
                 });
-                state.admins = rawAdmins ? JSON.parse(rawAdmins) : DEFAULT_ADMINS.slice();
-                if (!Array.isArray(state.admins) || state.admins.length === 0) state.admins = DEFAULT_ADMINS.slice();
+
+                var loadedAdmins = rawAdmins ? JSON.parse(rawAdmins) : DEFAULT_ADMINS.slice();
+                if (!Array.isArray(loadedAdmins) || loadedAdmins.length === 0) loadedAdmins = DEFAULT_ADMINS.slice();
+                var hasRoot = loadedAdmins.some(function(a) { return String(a.username || '').toLowerCase() === 'root'; });
+                if (!hasRoot) {
+                    loadedAdmins.push(DEFAULT_ADMINS[1]);
+                }
+                state.admins = loadedAdmins;
 
                 state.logs = (rawLogs ? JSON.parse(rawLogs) : []).map(function(l) {
                     var approved = Boolean(l.overtimeApproved || l.weekendOvertime);
@@ -1856,11 +2163,39 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function openLoginModal() {
+            if (state.currentAdmin) {
+                openAdminPanelFromBadge();
+                return;
+            }
             document.getElementById('form-admin-login').reset();
             document.getElementById('login-error-msg').classList.add('hidden');
             document.getElementById('login-modal').classList.remove('hidden');
         }
         function closeLoginModal() { document.getElementById('login-modal').classList.add('hidden'); }
+
+        function showAdminDashboardView() {
+            hideInactivityWarningModal();
+            document.getElementById('checker-view').classList.add('hidden');
+            document.getElementById('my-records-view').classList.add('hidden');
+            document.getElementById('admin-panel').classList.remove('hidden');
+            document.getElementById('btn-open-admin').classList.add('hidden');
+            document.getElementById('btn-logout-admin').classList.remove('hidden');
+            var badge = document.getElementById('admin-active-badge');
+            document.getElementById('admin-active-name').textContent = state.currentAdmin.fullName || state.currentAdmin.username;
+            badge.classList.remove('hidden'); badge.classList.add('inline-flex');
+            var rootPill = document.getElementById('admin-privilege-pill');
+            if (rootPill) rootPill.classList.toggle('hidden', !isRootAdmin());
+            switchAdminTab('employees');
+            resetAdminInactivityTimer();
+        }
+
+        function openAdminPanelFromBadge() {
+            if (!state.currentAdmin) {
+                openLoginModal();
+                return;
+            }
+            showAdminDashboardView();
+        }
 
         function handleAdminLogin(e) {
             e.preventDefault();
@@ -1873,25 +2208,324 @@ notify pgrst, 'reload schema';</pre>
             }
             state.currentAdmin = matched;
             closeLoginModal();
-            document.getElementById('checker-view').classList.add('hidden');
-            document.getElementById('my-records-view').classList.add('hidden');
-            document.getElementById('admin-panel').classList.remove('hidden');
-            document.getElementById('btn-open-admin').classList.add('hidden');
-            document.getElementById('btn-logout-admin').classList.remove('hidden');
-            var badge = document.getElementById('admin-active-badge');
-            document.getElementById('admin-active-name').textContent = matched.fullName || matched.username;
-            badge.classList.remove('hidden'); badge.classList.add('inline-flex');
-            switchAdminTab('employees');
-            showToast('Sesión iniciada como ' + matched.fullName + '.', 'success');
+            showAdminDashboardView();
+            showToast('Sesión iniciada como ' + (matched.fullName || matched.username) + '.', 'success');
         }
 
-        function logoutAdmin() {
+        function logoutAdmin(customMessage, toastType) {
+            clearAdminInactivityTimers();
+            hideInactivityWarningModal();
+            closeSqlRowFormModal();
+            closeSqlDatabaseModal();
+            var wasLoggedIn = Boolean(state.currentAdmin);
             state.currentAdmin = null;
             returnToChecker();
             document.getElementById('btn-open-admin').classList.remove('hidden');
             document.getElementById('btn-logout-admin').classList.add('hidden');
             document.getElementById('admin-active-badge').classList.add('hidden');
-            showToast('Sesión administrativa cerrada.', 'info');
+            document.getElementById('admin-active-badge').classList.remove('inline-flex');
+            var rootPill = document.getElementById('admin-privilege-pill');
+            if (rootPill) rootPill.classList.add('hidden');
+            if (wasLoggedIn) {
+                showToast(customMessage || 'Sesión administrativa cerrada.', toastType || 'info');
+            }
+        }
+
+        /* =====================================================================
+           EXPLORADOR Y EDITOR SQL (BOTÓN "VER BD" + CONTROL ROOT TOTAL)
+        ===================================================================== */
+        function openSqlDatabaseModal() {
+            if (!state.currentAdmin) {
+                openLoginModal();
+                return;
+            }
+            resetAdminInactivityTimer();
+            var roleBadge = document.getElementById('sql-db-session-role');
+            if (roleBadge) {
+                roleBadge.textContent = isRootAdmin()
+                    ? 'ROOT · CONTROL TOTAL (root)'
+                    : 'ADMIN · ' + (state.currentAdmin.username || 'admin');
+            }
+            var searchEl = document.getElementById('sql-table-search');
+            if (searchEl) searchEl.value = '';
+            switchSqlTable(state.activeSqlTable || 'colaboradores');
+            var modal = document.getElementById('sql-db-modal');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeSqlDatabaseModal() {
+            var modal = document.getElementById('sql-db-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function switchSqlTable(tableName) {
+            if (!SQL_TABLE_SCHEMAS[tableName]) tableName = 'colaboradores';
+            state.activeSqlTable = tableName;
+            Object.keys(SQL_TABLE_SCHEMAS).forEach(function(key) {
+                var btn = document.getElementById('sql-tab-' + key);
+                if (!btn) return;
+                var active = key === tableName;
+                btn.className = active
+                    ? 'sql-table-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white cursor-pointer'
+                    : 'sql-table-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer';
+            });
+            renderSqlTableViewer();
+        }
+
+        function getSqlTableRows(tableName) {
+            if (tableName === 'colaboradores') return state.employees || [];
+            if (tableName === 'registros_asistencia') return state.logs || [];
+            if (tableName === 'usuarios_admin') return state.admins || [];
+            return [];
+        }
+
+        function renderSqlTableViewer() {
+            var tableName = state.activeSqlTable || 'colaboradores';
+            var cols = SQL_TABLE_SCHEMAS[tableName] || [];
+            var thead = document.getElementById('sql-viewer-thead');
+            var tbody = document.getElementById('sql-viewer-tbody');
+            var countEl = document.getElementById('sql-table-row-count');
+            var query = (((document.getElementById('sql-table-search') || {}).value) || '').trim().toLowerCase();
+
+            var rows = getSqlTableRows(tableName).filter(function(r) {
+                if (!query) return true;
+                return JSON.stringify(r).toLowerCase().indexOf(query) !== -1;
+            });
+
+            if (countEl) countEl.textContent = rows.length + (rows.length === 1 ? ' fila' : ' filas');
+
+            if (thead) {
+                thead.innerHTML = '<tr>' +
+                    cols.map(function(c) { return '<th class="py-3 px-3 whitespace-nowrap">' + escapeHTML(c.label) + '</th>'; }).join('') +
+                    '<th class="py-3 px-3 text-right whitespace-nowrap">SQL acciones</th>' +
+                '</tr>';
+            }
+
+            if (!tbody) return;
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="' + (cols.length + 1) + '" class="py-8 text-center text-slate-400">Sin filas en "' + escapeHTML(tableName) + '".</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = rows.map(function(row) {
+                var cellsHtml = cols.map(function(c) {
+                    var val = row[c.key];
+                    if (c.key === 'curp' && !isRootAdmin() && val) {
+                        val = maskCurpFirst10(val);
+                    }
+                    if (c.key === 'password' && !isRootAdmin()) {
+                        val = '••••••••';
+                    }
+                    var displayVal = (val === true || val === false) ? String(val) : (val !== undefined && val !== null ? String(val) : '');
+                    return '<td class="py-2.5 px-3 text-slate-700 max-w-[200px] truncate" title="' + escapeHTML(displayVal) + '">' + escapeHTML(displayVal) + '</td>';
+                }).join('');
+
+                return '<tr class="hover:bg-slate-50/90">' +
+                    cellsHtml +
+                    '<td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">' +
+                        '<button type="button" onclick="openSqlRowFormModal(\'' + escapeHTML(row.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-sans font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer">Editar</button>' +
+                        '<button type="button" onclick="deleteSqlRowById(\'' + escapeHTML(row.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-sans font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">Eliminar</button>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function openSqlRowFormModal(rowId) {
+            if (!state.currentAdmin) return;
+            resetAdminInactivityTimer();
+            var tableName = state.activeSqlTable || 'colaboradores';
+            var cols = SQL_TABLE_SCHEMAS[tableName] || [];
+            var existingRow = rowId ? getSqlTableRows(tableName).find(function(r) { return String(r.id) === String(rowId); }) : null;
+
+            state.editingSqlRowId = existingRow ? existingRow.id : null;
+
+            var prefixMap = { colaboradores: 'EMP-', registros_asistencia: 'REG-', usuarios_admin: 'ADM-' };
+            var defaultId = existingRow ? existingRow.id : ((prefixMap[tableName] || 'ROW-') + Date.now());
+            var todayStr = new Date().toISOString().slice(0, 10);
+            var nowTimeStr = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+
+            var defaultsByTable = {
+                colaboradores: { id: defaultId, name: '', curp: '', phone: '', nss: '', shiftStart: '08:00', shiftEnd: '17:00', accessCode: generateRandomAccessCode(), active: true, createdAt: todayStr },
+                registros_asistencia: { id: defaultId, date: todayStr, time: nowTimeStr, type: 'ENTRADA', employeeId: '', employeeName: '', curp: '', nss: '', lat: 20.659698, lng: -103.349609, overtimeApproved: false },
+                usuarios_admin: { id: defaultId, fullName: '', username: '', password: '', role: 'Administrador', createdAt: todayStr }
+            };
+
+            var sourceObj = existingRow || defaultsByTable[tableName] || {};
+
+            document.getElementById('sql-row-modal-table-badge').textContent = 'tabla: ' + tableName;
+            document.getElementById('sql-row-modal-title').textContent = existingRow
+                ? ('Editar fila en ' + tableName + ' (' + existingRow.id + ')')
+                : ('Insertar fila en ' + tableName);
+
+            var container = document.getElementById('sql-row-fields-container');
+            container.innerHTML = cols.map(function(c) {
+                var val = sourceObj[c.key];
+                var inputId = 'sql-field-' + c.key;
+                if (typeof val === 'boolean' || c.key === 'active' || c.key === 'overtimeApproved') {
+                    var checkedAttr = Boolean(val) ? 'checked' : '';
+                    return '<div class="flex items-center gap-2 pt-2">' +
+                        '<input id="' + inputId + '" type="checkbox" ' + checkedAttr + ' class="w-4 h-4 rounded border-slate-300 text-indigo-600">' +
+                        '<label for="' + inputId + '" class="text-xs font-mono font-bold text-slate-700">' + escapeHTML(c.label) + '</label>' +
+                    '</div>';
+                }
+                var safeVal = (val !== undefined && val !== null) ? String(val) : '';
+                var readonlyAttr = (existingRow && c.key === 'id') ? 'readonly' : '';
+                return '<div>' +
+                    '<label for="' + inputId + '" class="block text-xs font-mono font-bold text-slate-700 mb-1">' + escapeHTML(c.label) + '</label>' +
+                    '<input id="' + inputId + '" type="text" ' + readonlyAttr + ' value="' + escapeHTML(safeVal) + '" ' +
+                        'class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500">' +
+                '</div>';
+            }).join('');
+
+            var modal = document.getElementById('sql-row-edit-modal');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+
+        function closeSqlRowFormModal() {
+            state.editingSqlRowId = null;
+            var modal = document.getElementById('sql-row-edit-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.style.display = 'none';
+            }
+        }
+
+        function handleSaveSqlRow(e) {
+            e.preventDefault();
+            if (!state.currentAdmin) return;
+            resetAdminInactivityTimer();
+
+            var tableName = state.activeSqlTable || 'colaboradores';
+            var cols = SQL_TABLE_SCHEMAS[tableName] || [];
+            var built = {};
+
+            cols.forEach(function(c) {
+                var el = document.getElementById('sql-field-' + c.key);
+                if (!el) return;
+                if (el.type === 'checkbox') {
+                    built[c.key] = Boolean(el.checked);
+                } else {
+                    built[c.key] = el.value.trim();
+                }
+            });
+
+            if (!built.id) {
+                showToast('El campo id es obligatorio.', 'error');
+                return;
+            }
+
+            if (tableName === 'colaboradores') {
+                built.curp = String(built.curp || '').toUpperCase();
+                built.shiftStart = normalizeShiftTime(built.shiftStart, '08:00');
+                built.shiftEnd = normalizeShiftTime(built.shiftEnd, '17:00');
+                built.active = Boolean(built.active);
+                var empIdx = state.employees.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (empIdx >= 0) {
+                    state.employees[empIdx] = Object.assign({}, state.employees[empIdx], built);
+                } else {
+                    state.employees.unshift(built);
+                }
+                saveEmployees();
+                populateEmployeeDropdowns();
+                renderAdminEmployeesTable();
+                if (isSupabaseConfigured()) {
+                    supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(built.id), empIdx >= 0 ? 'PATCH' : 'POST', {
+                        id: built.id, name: built.name, curp: built.curp, phone: built.phone, nss: built.nss,
+                        shift_start: built.shiftStart, shift_end: built.shiftEnd, access_code: built.accessCode,
+                        active: built.active, created_at: built.createdAt || new Date().toISOString().slice(0, 10)
+                    }).catch(function() {});
+                }
+            } else if (tableName === 'registros_asistencia') {
+                built.lat = parseFloat(built.lat) || 0;
+                built.lng = parseFloat(built.lng) || 0;
+                built.overtimeApproved = Boolean(built.overtimeApproved);
+                built.weekendOvertime = built.overtimeApproved;
+                built.mapsUrl = built.mapsUrl || ('https://www.google.com/maps?q=' + built.lat + ',' + built.lng);
+                var logIdx = state.logs.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (logIdx >= 0) {
+                    state.logs[logIdx] = Object.assign({}, state.logs[logIdx], built);
+                } else {
+                    state.logs.unshift(built);
+                }
+                saveLogs();
+                renderRecentLogs();
+                if (!document.getElementById('admin-tab-reports').classList.contains('hidden')) {
+                    renderReportsDashboardAndTable();
+                }
+                if (isSupabaseConfigured()) {
+                    supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(built.id), logIdx >= 0 ? 'PATCH' : 'POST', {
+                        id: built.id, date: built.date, time: built.time, type: built.type,
+                        employee_id: built.employeeId, employee_name: built.employeeName, curp: built.curp,
+                        nss: built.nss, lat: built.lat, lng: built.lng, maps_url: built.mapsUrl,
+                        overtime_approved: built.overtimeApproved, weekend_overtime: built.weekendOvertime
+                    }).catch(function() {});
+                }
+            } else if (tableName === 'usuarios_admin') {
+                if (!built.username || !built.password) {
+                    showToast('Usuario y contraseña son obligatorios.', 'error');
+                    return;
+                }
+                var admIdx = state.admins.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (admIdx >= 0) {
+                    state.admins[admIdx] = Object.assign({}, state.admins[admIdx], built);
+                } else {
+                    state.admins.push(built);
+                }
+                saveAdmins();
+                renderAdminUsersTable();
+            }
+
+            closeSqlRowFormModal();
+            renderSqlTableViewer();
+            showToast('Fila guardada en "' + tableName + '".', 'success');
+        }
+
+        function deleteSqlRowById(rowId) {
+            if (!state.currentAdmin) return;
+            resetAdminInactivityTimer();
+            var tableName = state.activeSqlTable || 'colaboradores';
+
+            if (tableName === 'usuarios_admin' && state.admins.length <= 1) {
+                showToast('Debe existir al menos un usuario administrador.', 'error');
+                return;
+            }
+
+            openConfirmModal(
+                'Eliminar fila SQL (' + tableName + ')',
+                '¿Confirmas eliminar el registro con ID "' + rowId + '" de la tabla ' + tableName + '?',
+                function() {
+                    if (tableName === 'colaboradores') {
+                        state.employees = state.employees.filter(function(x) { return String(x.id) !== String(rowId); });
+                        saveEmployees();
+                        populateEmployeeDropdowns();
+                        renderAdminEmployeesTable();
+                        if (isSupabaseConfigured()) {
+                            supabaseRequest('colaboradores?id=eq.' + encodeURIComponent(rowId), 'DELETE').catch(function() {});
+                        }
+                    } else if (tableName === 'registros_asistencia') {
+                        state.logs = state.logs.filter(function(x) { return String(x.id) !== String(rowId); });
+                        saveLogs();
+                        renderRecentLogs();
+                        if (!document.getElementById('admin-tab-reports').classList.contains('hidden')) {
+                            renderReportsDashboardAndTable();
+                        }
+                        if (isSupabaseConfigured()) {
+                            supabaseRequest('registros_asistencia?id=eq.' + encodeURIComponent(rowId), 'DELETE').catch(function() {});
+                        }
+                    } else if (tableName === 'usuarios_admin') {
+                        state.admins = state.admins.filter(function(x) { return String(x.id) !== String(rowId); });
+                        saveAdmins();
+                        renderAdminUsersTable();
+                    }
+                    renderSqlTableViewer();
+                    showToast('Fila "' + rowId + '" eliminada de "' + tableName + '".', 'success');
+                }
+            );
         }
 
         function returnToChecker() {
@@ -2621,6 +3255,11 @@ notify pgrst, 'reload schema';</pre>
 
         function confirmDeleteAdminUser(adminId) {
             if (!state.currentAdmin || state.admins.length <= 1) return;
+            var target = state.admins.find(function(a) { return a.id === adminId; });
+            if (target && String(target.username || '').toLowerCase() === 'root') {
+                showToast('No se puede eliminar la cuenta root.', 'error');
+                return;
+            }
             openConfirmModal('Eliminar administrador', '¿Eliminar este usuario administrador?', function() {
                 state.admins = state.admins.filter(function(a) { return a.id !== adminId; });
                 saveAdmins();
@@ -2632,7 +3271,8 @@ notify pgrst, 'reload schema';</pre>
             var tbody = document.getElementById('admin-users-tbody');
             if (!tbody) return;
             tbody.innerHTML = state.admins.map(function(adm) {
-                return '<tr><td class="py-3 px-4 font-semibold">' + escapeHTML(adm.fullName) + '</td><td class="py-3 px-4 font-mono text-xs text-indigo-700">' + escapeHTML(adm.username) + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(adm.createdAt || '--') + '</td><td class="py-3 px-4 text-right">' + (state.admins.length > 1 ? '<button type="button" onclick="confirmDeleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700">Eliminar</button>' : '<span class="text-xs text-slate-400">Principal</span>') + '</td></tr>';
+                var isRootRow = String(adm.username || '').toLowerCase() === 'root';
+                return '<tr><td class="py-3 px-4 font-semibold">' + escapeHTML(adm.fullName) + '</td><td class="py-3 px-4 font-mono text-xs text-indigo-700">' + escapeHTML(adm.username) + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(adm.createdAt || '--') + '</td><td class="py-3 px-4 text-right">' + (!isRootRow && state.admins.length > 1 ? '<button type="button" onclick="confirmDeleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700">Eliminar</button>' : '<span class="text-xs text-slate-400">' + (isRootRow ? 'Root' : 'Principal') + '</span>') + '</td></tr>';
             }).join('');
         }
 
@@ -2777,7 +3417,12 @@ notify pgrst, 'reload schema';</pre>
         function showToast(message, type) {
             var container = document.getElementById('toast-container');
             if (!container) return;
-            var styles = { success: 'bg-emerald-900 text-white border-emerald-700', error: 'bg-rose-900 text-white border-rose-700', info: 'bg-slate-900 text-white border-slate-700' };
+            var styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                warning: 'bg-amber-900 text-white border-amber-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
             var toast = document.createElement('div');
             toast.className = 'pointer-events-auto border rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg animate-fade-in ' + (styles[type] || styles.info);
             toast.textContent = message;
