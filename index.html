@@ -169,7 +169,7 @@
                 <div class="border-b border-slate-100 pb-4">
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro de Asistencia de Colaboradores</h2>
                     <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Selecciona tu nombre, valida tu código personal de WhatsApp en el bloque correspondiente y registra tus horas normales o tiempo extra.
+                        Selecciona tu nombre, valida tu código personal de WhatsApp únicamente en el bloque que vayas a usar y registra tus horas normales o tiempo extra.
                     </p>
                 </div>
 
@@ -198,13 +198,13 @@
                     </div>
                 </div>
 
-                <!-- BLOQUE 1: HORAS NORMALES (CÓDIGO WHATSAPP + BOTONES INGRESO / SALIDA) -->
+                <!-- BLOQUE 1: HORAS NORMALES (CÓDIGO WHATSAPP INDEPENDIENTE + BOTONES INGRESO / SALIDA) -->
                 <div class="bg-indigo-50/50 border border-indigo-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="text-base font-extrabold text-slate-900">Bloque de Horas Normales</h3>
                             <p class="text-xs text-slate-600 mt-0.5">
-                                Ingresa tu código de WhatsApp aquí para activar los botones de <strong>Ingreso</strong> y <strong>Salida</strong> ordinarios.
+                                Llena este campo solo si registrarás <strong>Ingreso</strong> o <strong>Salida</strong> de jornada ordinaria.
                             </p>
                         </div>
                         <button type="button" onclick="clearSelectedEmployee()"
@@ -220,7 +220,7 @@
                                     Código WhatsApp (Horas Normales)
                                 </label>
                                 <input type="password" id="employee-code-input" maxlength="4" inputmode="numeric" autocomplete="off"
-                                    oninput="syncCodesFromSource('main')"
+                                    oninput="handleCodeInput('normal')"
                                     placeholder="Código de 4 dígitos"
                                     class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
                             </div>
@@ -273,7 +273,7 @@
                     </div>
 
                     <div id="lock-reason-banner" class="bg-white/90 border border-indigo-100 rounded-xl p-3 text-center text-xs sm:text-sm text-slate-600 font-medium">
-                        Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en Horas Normales</strong>.
+                        Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en este bloque</strong>.
                     </div>
 
                     <!-- BOTONES DE JORNADA ORDINARIA -->
@@ -319,7 +319,7 @@
                                 </div>
                             </div>
                             <span id="overtime-window-badge" class="self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 shrink-0">
-                                Selecciona colaborador
+                                Sin colaborador
                             </span>
                         </div>
 
@@ -330,7 +330,7 @@
                                 </label>
                                 <select id="overtime-employee-select" onchange="handleEmployeeSelect('overtime')"
                                     class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition-all">
-                                    <option value="">-- Selecciona un colaborador registrado --</option>
+                                    <option value="">-- Selecciona un colaborador para tiempo extra --</option>
                                 </select>
                             </div>
 
@@ -339,7 +339,7 @@
                                     Código WhatsApp (Tiempo Extra - 4 dígitos) *
                                 </label>
                                 <input type="password" id="overtime-code-input" maxlength="4" inputmode="numeric" autocomplete="off"
-                                    oninput="syncCodesFromSource('overtime')"
+                                    oninput="handleCodeInput('overtime')"
                                     placeholder="Código de 4 dígitos"
                                     class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900 focus:bg-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition-all">
                             </div>
@@ -350,7 +350,7 @@
                                 envia tu tiempo extra, recuerda que debera ser autorizado por tu supervisor.
                             </p>
                             <span id="overtime-code-status" class="text-xs font-semibold text-amber-800">
-                                Ingresa tu código en Tiempo Extra para activar estos botones.
+                                Selecciona colaborador e ingresa tu código en Tiempo Extra.
                             </span>
                         </div>
 
@@ -1199,7 +1199,6 @@ notify pgrst, 'reload schema';</pre>
             supabaseKey: '',
             gps: { active: false, lat: null, lng: null, accuracy: null },
             selectedEmployee: null,
-            activeCodeSource: null,
             currentAdmin: null,
             watchId: null,
             pendingConfirmCallback: null
@@ -1541,34 +1540,16 @@ notify pgrst, 'reload schema';</pre>
             applySelectedEmployeeById(empId);
         }
 
-        function syncCodesFromSource(source) {
+        function handleCodeInput(source) {
             var mainCodeEl = document.getElementById('employee-code-input');
             var otCodeEl = document.getElementById('overtime-code-input');
 
-            if (source === 'main' && mainCodeEl && otCodeEl) {
-                var cleanMain = mainCodeEl.value.replace(/[^0-9]/g, '').slice(0, 4);
-                mainCodeEl.value = cleanMain;
-                otCodeEl.value = cleanMain;
-                state.activeCodeSource = 'normal';
-            } else if (source === 'overtime' && otCodeEl && mainCodeEl) {
-                var cleanOt = otCodeEl.value.replace(/[^0-9]/g, '').slice(0, 4);
-                otCodeEl.value = cleanOt;
-                mainCodeEl.value = cleanOt;
-                state.activeCodeSource = 'overtime';
+            if (source === 'normal' && mainCodeEl) {
+                mainCodeEl.value = mainCodeEl.value.replace(/[^0-9]/g, '').slice(0, 4);
+            } else if (source === 'overtime' && otCodeEl) {
+                otCodeEl.value = otCodeEl.value.replace(/[^0-9]/g, '').slice(0, 4);
             }
             updateActionButtonsState();
-        }
-
-        function getCodeForBlock(blockType) {
-            var mainCode = (((document.getElementById('employee-code-input') || {}).value) || '').trim();
-            var otCode = (((document.getElementById('overtime-code-input') || {}).value) || '').trim();
-            if (blockType === 'normal') {
-                return mainCode || (state.activeCodeSource === 'normal' ? otCode : '');
-            }
-            if (blockType === 'overtime') {
-                return otCode || (state.activeCodeSource === 'overtime' ? mainCode : '');
-            }
-            return mainCode || otCode;
         }
 
         function generateRandomAccessCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
@@ -1626,7 +1607,6 @@ notify pgrst, 'reload schema';</pre>
 
         function clearSelectedEmployee() {
             state.selectedEmployee = null;
-            state.activeCodeSource = null;
             var selectEl = document.getElementById('employee-select');
             var overtimeSelectEl = document.getElementById('overtime-employee-select');
             var curpDisplayEl = document.getElementById('employee-curp-display');
@@ -1711,6 +1691,14 @@ notify pgrst, 'reload schema';</pre>
                 }
             }
 
+            var otCheck = checkOvertimeEligibilityNow(matchedEmployee);
+            if (otBadge) {
+                otBadge.textContent = otCheck.windowLabel;
+                otBadge.className = otCheck.eligible
+                    ? 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 shrink-0'
+                    : 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 shrink-0';
+            }
+
             if (otStatusEl) {
                 if (!matchedEmployee) {
                     otStatusEl.className = 'text-xs font-semibold text-amber-800';
@@ -1718,12 +1706,18 @@ notify pgrst, 'reload schema';</pre>
                 } else if (!otCode) {
                     otStatusEl.className = 'text-xs font-semibold text-amber-800';
                     otStatusEl.textContent = 'Ingresa tu código en Tiempo Extra para activar estos botones.';
-                } else if (isOtCodeValid) {
-                    otStatusEl.className = 'text-xs font-semibold text-emerald-700';
-                    otStatusEl.textContent = '✓ Código verificado en Tiempo Extra.';
-                } else {
+                } else if (!isOtCodeValid) {
                     otStatusEl.className = 'text-xs font-semibold text-rose-600';
                     otStatusEl.textContent = '✕ Código incorrecto en Tiempo Extra.';
+                } else if (!otCheck.eligible) {
+                    otStatusEl.className = 'text-xs font-semibold text-amber-800';
+                    otStatusEl.textContent = '✓ Código válido — ' + otCheck.reason;
+                } else if (!isGpsValid) {
+                    otStatusEl.className = 'text-xs font-semibold text-rose-600';
+                    otStatusEl.textContent = '✓ Código válido — Activa el GPS para habilitar los botones.';
+                } else {
+                    otStatusEl.className = 'text-xs font-semibold text-emerald-700';
+                    otStatusEl.textContent = '✓ Código verificado en Tiempo Extra.';
                 }
             }
 
@@ -1735,14 +1729,6 @@ notify pgrst, 'reload schema';</pre>
                 banner.innerHTML = canRegisterNormal
                     ? 'Horas normales habilitadas para <strong>' + escapeHTML(matchedEmployee.name) + '</strong> con GPS activo.'
                     : 'Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en este bloque</strong>.';
-            }
-
-            var otCheck = checkOvertimeEligibilityNow(matchedEmployee);
-            if (otBadge) {
-                otBadge.textContent = otCheck.windowLabel;
-                otBadge.className = otCheck.eligible
-                    ? 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 shrink-0'
-                    : 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 shrink-0';
             }
 
             var canRegisterOvertime = isGpsValid && Boolean(matchedEmployee) && isOtCodeValid && otCheck.eligible;
