@@ -3,11 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIKAT control de asistencia — V1.1</title>
+    <title>M&amp;L control de asistencia — V1.2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -30,6 +33,12 @@
         .tabular-nums {
             font-variant-numeric: tabular-nums;
         }
+        #dashboard-map {
+            height: 360px;
+            width: 100%;
+            border-radius: 1rem;
+            z-index: 1;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-600 selection:text-white">
@@ -44,9 +53,9 @@
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
-                        SIKAT control de asistencia
+                        M&amp;L control de asistencia
                     </h1>
-                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.1</p>
+                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.2</p>
                 </div>
             </div>
 
@@ -80,7 +89,7 @@
         </div>
     </header>
 
-    <div id="toast-container" style="z-index: 20000;" class="fixed top-20 right-4 z-[20000] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+    <div id="toast-container" style="z-index: 99999;" class="fixed top-20 right-4 z-[99999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
 
@@ -171,7 +180,7 @@
                 <div class="border-b border-slate-100 pb-4">
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro de Asistencia de Colaboradores</h2>
                     <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Selecciona tu nombre, valida tu código personal de WhatsApp únicamente en el bloque que vayas a usar y registra tus horas normales o tiempo extra.
+                        Selecciona tu nombre, valida tu código personal de WhatsApp únicamente en el bloque que vayas a usar y registra tus horas base o tiempo extra.
                     </p>
                 </div>
 
@@ -200,11 +209,11 @@
                     </div>
                 </div>
 
-                <!-- BLOQUE 1: HORAS NORMALES -->
+                <!-- BLOQUE 1: HORAS BASE -->
                 <div class="bg-indigo-50/50 border border-indigo-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h3 class="text-base font-extrabold text-slate-900">Bloque de Horas Normales</h3>
+                            <h3 class="text-base font-extrabold text-slate-900">Bloque de Horas Base</h3>
                             <p class="text-xs text-slate-600 mt-0.5">
                                 Llena este campo solo si registrarás <strong>Ingreso</strong> o <strong>Salida</strong> de jornada ordinaria.
                             </p>
@@ -219,7 +228,7 @@
                         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                             <div class="w-full sm:w-64">
                                 <label for="employee-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                                    Código WhatsApp (Horas Normales)
+                                    Código WhatsApp (Horas Base)
                                 </label>
                                 <input type="password" id="employee-code-input" maxlength="4" inputmode="numeric" autocomplete="off"
                                     oninput="handleCodeInput('normal')"
@@ -315,12 +324,12 @@
                                         </span>
                                     </div>
                                     <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-                                        Habilitado únicamente <strong>a partir de que finaliza tu horario laboral</strong> (ej. 17:00 o 18:00 hrs) o en fin de semana.
+                                        Habilitado en cualquier horario (incluye días feriados o jornadas especiales). Siempre requiere autorización del supervisor.
                                     </p>
                                 </div>
                             </div>
                             <span id="overtime-window-badge" class="self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 shrink-0">
-                                Sin colaborador
+                                Disponible
                             </span>
                         </div>
 
@@ -346,13 +355,18 @@
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <p id="overtime-module-status-banner" class="text-xs text-slate-700 font-medium">
-                                Envía tu tiempo extra, recuerda que deberá ser autorizado por tu supervisor.
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <p id="overtime-module-status-banner" class="text-xs text-slate-700 font-medium">
+                                    Envía tu tiempo extra, recuerda que deberá ser autorizado por tu supervisor.
+                                </p>
+                                <span id="overtime-code-status" class="text-xs font-semibold text-amber-800">
+                                    Selecciona colaborador e ingresa tu código en Tiempo Extra.
+                                </span>
+                            </div>
+                            <p id="overtime-base-shift-warning" class="hidden text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                                Se está realizando un registro de tiempo extra dentro del horario de la jornada base. ¿Desea continuar?
                             </p>
-                            <span id="overtime-code-status" class="text-xs font-semibold text-amber-800">
-                                Selecciona colaborador e ingresa tu código en Tiempo Extra.
-                            </span>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -387,7 +401,7 @@
                     <div>
                         <h3 class="text-base sm:text-lg font-bold text-slate-900">Consultar mis registros</h3>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Consulta tus últimos 10 movimientos de asistencia y tiempo extra autenticándote con tu código personal de WhatsApp.
+                            Consulta tus últimos 10 movimientos de asistencia y tiempo extra, o solicita tus vacaciones autenticándote con tu código personal de WhatsApp.
                         </p>
                     </div>
                 </div>
@@ -415,7 +429,7 @@
                             Consultar mis registros
                         </h2>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Selecciona tu nombre e ingresa el código personal de 4 dígitos enviado por WhatsApp para ver únicamente tus últimos 10 registros.
+                            Selecciona tu nombre e ingresa el código personal de 4 dígitos enviado por WhatsApp para ver únicamente tus últimos 10 registros o solicitar vacaciones.
                         </p>
                     </div>
 
@@ -471,7 +485,11 @@
                                 CURP: <strong id="my-records-emp-curp" class="text-slate-800">--</strong>
                             </p>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="openVacationRequestModal()"
+                                class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors">
+                                Solicitar vacaciones
+                            </button>
                             <span id="my-records-count-badge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-white text-indigo-700 border border-indigo-200">
                                 0 registros
                             </span>
@@ -507,10 +525,10 @@
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Panel de Control</span>
                         <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-                            Administración — SIKAT control de asistencia
+                            Administración — M&amp;L control de asistencia
                         </h2>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                            Gestiona colaboradores, alertas LFT México, analíticas del dashboard, autorización de tiempo extra y administración del sistema.
+                            Gestiona colaboradores, alertas LFT México, analíticas del dashboard, autorización de tiempo extra, vacaciones y administración del sistema.
                         </p>
                     </div>
 
@@ -546,17 +564,21 @@
                 <!-- TAB 1: EMPLEADOS (con sub-botones) -->
                 <div id="admin-tab-employees" class="pt-6 space-y-6">
                     <div class="flex flex-wrap gap-2 bg-slate-50 border border-slate-200 p-2.5 rounded-2xl">
-                        <button id="emp-sub-btn-list" type="button" onclick="switchEmployeeSubTab('list')"
+                        <button id="emp-sub-btn-add" type="button" onclick="switchEmployeeSubTab('add')"
                             class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-xs transition-all">
+                            Dar de alta colaboradores
+                        </button>
+                        <button id="emp-sub-btn-today" type="button" onclick="switchEmployeeSubTab('today')"
+                            class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
+                            Ver registros de asistencia de hoy
+                        </button>
+                        <button id="emp-sub-btn-list" type="button" onclick="switchEmployeeSubTab('list')"
+                            class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
                             Ver datos del empleado
                         </button>
-                        <button id="emp-sub-btn-history30" type="button" onclick="switchEmployeeSubTab('history30')"
+                        <button id="emp-sub-btn-history10" type="button" onclick="switchEmployeeSubTab('history10')"
                             class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
-                            Registros últimos 30 días
-                        </button>
-                        <button id="emp-sub-btn-add" type="button" onclick="switchEmployeeSubTab('add')"
-                            class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
-                            Dar de alta colaboradores
+                            Registros últimos 10 días
                         </button>
                         <button id="emp-sub-btn-alerts" type="button" onclick="switchEmployeeSubTab('alerts')"
                             class="emp-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-amber-800 border border-amber-200 hover:bg-amber-50 transition-all inline-flex items-center gap-1.5">
@@ -565,68 +587,8 @@
                         </button>
                     </div>
 
-                    <!-- SUB-TAB: VER DATOS DEL EMPLEADO -->
-                    <div id="emp-sub-list" class="space-y-4">
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-sm sm:text-base font-bold text-slate-900">Padrón de Colaboradores</h4>
-                            <span id="employees-total-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
-                                0 colaboradores
-                            </span>
-                        </div>
-                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
-                                        <th class="py-3 px-4">Nombre completo</th>
-                                        <th class="py-3 px-4">CURP</th>
-                                        <th class="py-3 px-4">Teléfono</th>
-                                        <th class="py-3 px-4">NSS</th>
-                                        <th class="py-3 px-4">Horario (Jornada Neta)</th>
-                                        <th class="py-3 px-4">Código WhatsApp</th>
-                                        <th class="py-3 px-4">Estado</th>
-                                        <th class="py-3 px-4 text-right">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-employees-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- SUB-TAB: REGISTROS ÚLTIMOS 30 DÍAS -->
-                    <div id="emp-sub-history30" class="hidden space-y-4">
-                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                            <div class="w-full sm:w-80">
-                                <label for="history30-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                                    Filtrar por colaborador (últimos 30 días)
-                                </label>
-                                <select id="history30-employee-select" onchange="renderLast30DaysTable()"
-                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
-                                    <option value="">Todos los colaboradores</option>
-                                </select>
-                            </div>
-                            <span id="history30-count-badge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 self-start sm:self-end">
-                                0 registros
-                            </span>
-                        </div>
-                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
-                                        <th class="py-3 px-4">Fecha</th>
-                                        <th class="py-3 px-4">Hora</th>
-                                        <th class="py-3 px-4">Movimiento</th>
-                                        <th class="py-3 px-4">Colaborador</th>
-                                        <th class="py-3 px-4">CURP / NSS</th>
-                                        <th class="py-3 px-4">GPS</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="history30-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- SUB-TAB: DAR DE ALTA COLABORADORES -->
-                    <div id="emp-sub-add" class="hidden">
+                    <!-- SUB-TAB: DAR DE ALTA COLABORADORES (AL LADO IZQUIERDO) -->
+                    <div id="emp-sub-add">
                         <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6">
                             <h3 class="text-base sm:text-lg font-bold text-slate-900">Alta de Nuevo Colaborador</h3>
                             <p class="text-xs text-slate-500 mt-0.5">
@@ -708,22 +670,103 @@
                         </div>
                     </div>
 
+                    <!-- SUB-TAB: VER REGISTROS DE ASISTENCIA DE HOY (SEPARADO) -->
+                    <div id="emp-sub-today" class="hidden space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Registros de Asistencia de Hoy</h3>
+                                <p class="text-xs text-slate-500">Movimientos capturados el día actual de todos los empleados.</p>
+                            </div>
+                            <span id="recent-logs-count" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                                0 registros hoy
+                            </span>
+                        </div>
+
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
+                                        <th class="py-3 px-3.5">Fecha y Hora</th>
+                                        <th class="py-3 px-3.5">Tipo</th>
+                                        <th class="py-3 px-3.5">Colaborador</th>
+                                        <th class="py-3 px-3.5">CURP / NSS</th>
+                                        <th class="py-3 px-3.5">Ubicación GPS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-logs-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB: VER DATOS DEL EMPLEADO -->
+                    <div id="emp-sub-list" class="hidden space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-sm sm:text-base font-bold text-slate-900">Padrón de Colaboradores</h4>
+                            <span id="employees-total-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
+                                0 colaboradores
+                            </span>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Nombre completo</th>
+                                        <th class="py-3 px-4">CURP</th>
+                                        <th class="py-3 px-4">Teléfono</th>
+                                        <th class="py-3 px-4">NSS</th>
+                                        <th class="py-3 px-4">Horario (Jornada Neta)</th>
+                                        <th class="py-3 px-4">Código WhatsApp</th>
+                                        <th class="py-3 px-4">Estado</th>
+                                        <th class="py-3 px-4 text-right">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-employees-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- SUB-TAB: REGISTROS ÚLTIMOS 10 DÍAS -->
+                    <div id="emp-sub-history10" class="hidden space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                            <div class="w-full sm:w-80">
+                                <label for="history10-employee-select" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                                    Filtrar por colaborador (últimos 10 días)
+                                </label>
+                                <select id="history10-employee-select" onchange="renderLast10DaysTable()"
+                                    class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-800 focus:ring-2 focus:ring-indigo-500">
+                                    <option value="">Todos los colaboradores</option>
+                                </select>
+                            </div>
+                            <span id="history10-count-badge" class="text-xs font-bold px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 self-start sm:self-end">
+                                0 registros
+                            </span>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                        <th class="py-3 px-4">Fecha</th>
+                                        <th class="py-3 px-4">Hora</th>
+                                        <th class="py-3 px-4">Movimiento</th>
+                                        <th class="py-3 px-4">Colaborador</th>
+                                        <th class="py-3 px-4">CURP / NSS</th>
+                                        <th class="py-3 px-4">GPS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history10-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
                     <!-- SUB-TAB: ALERTAS (LFT MÉXICO) -->
                     <div id="emp-sub-alerts" class="hidden space-y-4">
                         <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <h4 class="text-sm sm:text-base font-extrabold text-amber-950">
-                                        Alertas de Fechas sin Registro (Calendario LFT México)
-                                    </h4>
-                                    <p class="text-xs text-amber-900/80 mt-0.5">
-                                        Revisa los días hábiles sin registro hasta hoy para cada colaborador activo (excluye sábados, domingos y días festivos oficiales conforme a la Ley Federal del Trabajo de México). Clasifica cada alerta mediante las casillas; todo se integra a las analíticas del <strong>Dashboard</strong>.
-                                    </p>
-                                </div>
-                                <span id="alerts-holidays-pill" class="text-[11px] font-bold bg-white border border-amber-300 text-amber-900 px-3 py-1 rounded-full shrink-0">
-                                    Festivos LFT excluidos
-                                </span>
-                            </div>
+                            <h4 class="text-sm sm:text-base font-extrabold text-amber-950">
+                                Alertas de Fechas sin Registro (Calendario LFT México)
+                            </h4>
+                            <p class="text-xs text-amber-900/80 mt-0.5">
+                                Revisa los días hábiles sin registro hasta hoy para cada colaborador activo (excluye sábados, domingos y días festivos oficiales conforme a la Ley Federal del Trabajo de México). Clasifica cada alerta mediante las casillas y pulsa <strong>Guardar cambios</strong> para aplicar únicamente las modificadas.
+                            </p>
                         </div>
 
                         <div class="flex flex-wrap items-end gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
@@ -759,39 +802,33 @@
                                 <tbody id="alerts-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
                             </table>
                         </div>
-                    </div>
 
-                    <!-- REGISTROS DEL DÍA ACTUAL (SIEMPRE VISIBLE EN ADMINISTRAR DATOS -> EMPLEADOS) -->
-                    <div id="admin-today-logs-section" class="pt-6 mt-6 border-t border-slate-200">
-                        <div class="flex items-center justify-between mb-4">
-                            <div>
-                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Registros de Asistencia de Hoy</h3>
-                                <p class="text-xs text-slate-500">Movimientos capturados el día actual de todos los empleados.</p>
-                            </div>
-                            <span id="recent-logs-count" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
-                                0 registros hoy
-                            </span>
-                        </div>
-
-                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
-                                        <th class="py-3 px-3.5">Fecha y Hora</th>
-                                        <th class="py-3 px-3.5">Tipo</th>
-                                        <th class="py-3 px-3.5">Colaborador</th>
-                                        <th class="py-3 px-3.5">CURP / NSS</th>
-                                        <th class="py-3 px-3.5">Ubicación GPS</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="recent-logs-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
-                            </table>
+                        <div class="flex items-center justify-end pt-2">
+                            <button id="btn-save-alert-changes" type="button" disabled onclick="savePendingAlertChanges()"
+                                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-bold shadow-xs transition-all active:scale-95">
+                                Guardar cambios
+                            </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- TAB 2: DASHBOARD (SOLO GRÁFICOS Y ANALÍTICAS; TABLA SOLO CON FILTROS) -->
+                <!-- TAB 2: DASHBOARD (MAPA + GRÁFICOS Y ANALÍTICAS; TABLA SOLO CON FILTROS) -->
                 <div id="admin-tab-dashboard" class="hidden pt-6 space-y-6">
+                    <!-- MAPA DE REGISTROS ACTIVOS -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-base font-extrabold text-slate-900">Mapa de Registros Activos (Hoy)</h3>
+                                <p class="text-xs text-slate-500">Ubicación GPS de los colaboradores con turno abierto sin salida registrada.</p>
+                            </div>
+                            <div class="flex items-center gap-3 text-xs font-semibold">
+                                <span class="inline-flex items-center gap-1.5 text-emerald-700"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Horas Base</span>
+                                <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Tiempo Extra</span>
+                            </div>
+                        </div>
+                        <div id="dashboard-map"></div>
+                    </div>
+
                     <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-5">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div>
@@ -800,7 +837,7 @@
                                 </span>
                                 <h3 class="text-base sm:text-xl font-extrabold text-slate-900 mt-1.5">Dashboard de Asistencia</h3>
                                 <p class="text-xs text-slate-500 mt-0.5">
-                                    Gráficos y métricas consolidadas (incluyendo retardos justificados, vacaciones, permisos y faltas). La tabla de registros solo se muestra al aplicar filtros de segmentación.
+                                    Gráficos y métricas consolidadas (incluyendo retardos justificados, vacaciones, incapacidad, permisos y faltas). La tabla de registros solo se muestra al aplicar filtros de segmentación.
                                 </p>
                             </div>
 
@@ -870,7 +907,7 @@
                         </div>
 
                         <!-- KPIs DE INCIDENCIAS (ALERTAS CLASIFICADAS) -->
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
                             <div class="bg-white border border-amber-200 rounded-xl p-3">
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-700">Retardo justificado</span>
                                 <div id="dash-inc-retardo" class="text-xl font-extrabold text-amber-800 font-mono tabular-nums mt-0.5">0</div>
@@ -878,6 +915,10 @@
                             <div class="bg-white border border-sky-200 rounded-xl p-3">
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-sky-700">Vacaciones</span>
                                 <div id="dash-inc-vacaciones" class="text-xl font-extrabold text-sky-800 font-mono tabular-nums mt-0.5">0</div>
+                            </div>
+                            <div class="bg-white border border-teal-200 rounded-xl p-3">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-teal-700">Incapacidad</span>
+                                <div id="dash-inc-incapacidad" class="text-xl font-extrabold text-teal-800 font-mono tabular-nums mt-0.5">0</div>
                             </div>
                             <div class="bg-white border border-violet-200 rounded-xl p-3">
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-violet-700">Permiso c/ goce</span>
@@ -887,7 +928,7 @@
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-600">Permiso s/ goce</span>
                                 <div id="dash-inc-permiso-sin" class="text-xl font-extrabold text-slate-800 font-mono tabular-nums mt-0.5">0</div>
                             </div>
-                            <div class="bg-white border border-rose-200 rounded-xl p-3 col-span-2 sm:col-span-1">
+                            <div class="bg-white border border-rose-200 rounded-xl p-3">
                                 <span class="block text-[10px] font-bold uppercase tracking-wider text-rose-700">Faltas</span>
                                 <div id="dash-inc-falta" class="text-xl font-extrabold text-rose-800 font-mono tabular-nums mt-0.5">0</div>
                             </div>
@@ -899,7 +940,7 @@
                                     <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Movimientos en Rango</span>
                                     <div id="dash-movements-count" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">0</div>
                                 </div>
-                                <span id="dash-in-out-breakdown" class="text-xs font-mono text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">0 Ordinarios · 0 Tiempo Extra</span>
+                                <span id="dash-in-out-breakdown" class="text-xs font-mono text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">0 Horas Base · 0 Tiempo Extra</span>
                             </div>
 
                             <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex items-center justify-between">
@@ -979,8 +1020,8 @@
                     </div>
                 </div>
 
-                <!-- TAB 3: AUTORIZACIÓN DE TIEMPO EXTRA (PARES LIGADOS, CHECKBOX SOLO EN SALIDA) -->
-                <div id="admin-tab-overtime" class="hidden pt-6 space-y-5">
+                <!-- TAB 3: AUTORIZACIÓN DE TIEMPO EXTRA Y VACACIONES -->
+                <div id="admin-tab-overtime" class="hidden pt-6 space-y-6">
                     <div class="bg-rose-50/80 border border-rose-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="text-base sm:text-lg font-extrabold text-rose-950">Autorización de Tiempo Extra</h3>
@@ -1009,11 +1050,64 @@
                             <tbody id="overtime-auth-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
                         </table>
                     </div>
+
+                    <!-- AUTORIZACIÓN DE SOLICITUDES DE VACACIONES -->
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-emerald-950">Autorización de Solicitudes de Vacaciones</h3>
+                            <p class="text-xs text-emerald-900/80 mt-0.5">
+                                Al autorizar una solicitud, los días solicitados se marcarán en verde y con el checkbox <strong>Vacaciones</strong> prellenado en la pestaña de <strong>Alertas</strong>.
+                            </p>
+                        </div>
+                        <span id="vacation-pending-badge" class="font-mono text-xs font-bold bg-white border border-emerald-300 px-3 py-1.5 rounded-full text-emerald-800 shrink-0">
+                            0 pendientes
+                        </span>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                                    <th class="py-3 px-4">Colaborador</th>
+                                    <th class="py-3 px-4">Inicio</th>
+                                    <th class="py-3 px-4">Término</th>
+                                    <th class="py-3 px-4">Días</th>
+                                    <th class="py-3 px-4 text-center">Autorizar</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vacation-auth-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <!-- TAB 4: ADMINISTRACIÓN DEL SISTEMA (SIN REGISTROS DE EMPLEADOS) -->
+                <!-- TAB 4: ADMINISTRACIÓN DEL SISTEMA -->
                 <div id="admin-tab-system" class="hidden pt-6 space-y-6">
+                    <!-- ENLACE PARA COMPARTIR LA PÁGINA -->
+                    <div class="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Compartir página</span>
+                            <p class="text-xs text-slate-600 mt-0.5 truncate font-mono" id="share-page-url-text"></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="copyShareLink()" title="Copiar vínculo al portapapeles"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold transition-all active:scale-95">
+                                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                                <span>Copiar</span>
+                            </button>
+                            <button type="button" onclick="shareLinkWhatsApp()" title="Compartir por WhatsApp"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all active:scale-95">
+                                <span>WhatsApp</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="flex flex-wrap gap-2 bg-slate-50 border border-slate-200 p-2.5 rounded-2xl">
+                        <button id="sys-sub-btn-admins" type="button" onclick="openSystemRootProtectedTab('admins')"
+                            class="sys-sub-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
+                            Dar de alta administradores del sistema
+                        </button>
                         <button type="button" onclick="openVerDbEntryPoint()"
                             class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer">
                             <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1021,24 +1115,23 @@
                             </svg>
                             <span>Ver DB</span>
                         </button>
-                        <button id="sys-sub-btn-sql" type="button" onclick="switchSystemSubTab('sql')"
-                            class="sys-sub-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-xs transition-all">
-                            Conexión SQL DB
-                        </button>
-                        <button id="sys-sub-btn-admins" type="button" onclick="switchSystemSubTab('admins')"
+                        <button id="sys-sub-btn-sql" type="button" onclick="openSystemRootProtectedTab('sql')"
                             class="sys-sub-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition-all">
-                            Dar de alta administradores del sistema
+                            Conexión SQL DB
                         </button>
                     </div>
 
+                    <!-- ÁREA INFERIOR EN BLANCO HASTA DAR CLICK Y LOGUEARSE COMO ROOT -->
+                    <div id="sys-sub-blank" class="min-h-[180px] rounded-2xl border border-dashed border-slate-200 bg-white"></div>
+
                     <!-- SUB-TAB: CONEXIÓN SQL DB -->
-                    <div id="sys-sub-sql" class="space-y-4">
+                    <div id="sys-sub-sql" class="hidden space-y-4">
                         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <h3 class="text-base sm:text-lg font-bold text-slate-900">Conexión en la Nube con Supabase (PostgreSQL)</h3>
                                     <p class="text-xs text-slate-500 mt-0.5">
-                                        Configura el enlace y la llave pública para sincronizar las tablas del sistema.
+                                        Configura el enlace y la llave pública para sincronizar las tablas del sistema. (Acceso exclusivo usuario root)
                                     </p>
                                 </div>
                                 <span id="cloud-sync-status-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700">
@@ -1154,20 +1247,54 @@ notify pgrst, 'reload schema';</pre>
 
     <footer class="bg-white border-t border-slate-200 py-5 mt-8">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <span class="font-semibold text-slate-700">SIKAT control de asistencia · V1.1</span>
+            <span class="font-semibold text-slate-700">M&amp;L control de asistencia · V1.2</span>
             <span>Todos los derechos reservados</span>
         </div>
     </footer>
 
-    <!-- MODAL PRIMERA VEZ: GENERAR CREDENCIALES ROOT (VER DB) -->
-    <div id="root-setup-modal" style="display: none; position: fixed; inset: 0; z-index: 15500;" class="hidden fixed inset-0 z-[15500] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <!-- MODAL SOLICITAR VACACIONES -->
+    <div id="vacation-request-modal" style="display: none; position: fixed; inset: 0; z-index: 15500;" class="hidden fixed inset-0 z-[15500] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 sm:p-7 animate-fade-in">
+            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                Solicitud de Vacaciones
+            </span>
+            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2">Solicitar vacaciones</h3>
+            <p class="text-xs text-slate-600 mt-1">
+                Selecciona tu fecha de inicio y término. Tu solicitud será enviada para autorización del supervisor.
+            </p>
+            <form onsubmit="submitVacationRequest(event)" class="mt-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="vac-start-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Fecha de inicio *</label>
+                        <input type="date" id="vac-start-date" required onchange="updateVacationSummary()"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                    <div>
+                        <label for="vac-end-date" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Fecha de término *</label>
+                        <input type="date" id="vac-end-date" required onchange="updateVacationSummary()"
+                            class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono">
+                    </div>
+                </div>
+                <div id="vac-summary-box" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900">
+                    Selecciona las fechas para ver el resumen de tu solicitud.
+                </div>
+                <div class="pt-1 flex justify-end gap-2">
+                    <button type="button" onclick="closeVacationRequestModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold">Enviar solicitud</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL PRIMERA VEZ: GENERAR CREDENCIALES ROOT -->
+    <div id="root-setup-modal" style="display: none; position: fixed; inset: 0; z-index: 25500;" class="hidden fixed inset-0 z-[25500] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 sm:p-7 animate-fade-in">
             <span class="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                Configuración inicial · Ver DB
+                Configuración inicial · Root
             </span>
             <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2">Generar credenciales root</h3>
             <p class="text-xs text-slate-600 mt-1">
-                Es la primera vez que accedes a <strong>Ver DB</strong>. Genera tu contraseña exclusiva para el usuario <strong>root</strong> (no puede repetirse con la contraseña de Administrar datos).
+                Es la primera vez que accedes a un módulo protegido. Genera tu contraseña exclusiva para el usuario <strong>root</strong> (no puede repetirse con la contraseña de Administrar datos).
             </p>
             <form id="form-root-setup" onsubmit="handleRootSetupSubmit(event)" class="mt-5 space-y-4">
                 <div>
@@ -1194,15 +1321,15 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <!-- MODAL INICIO DE SESIÓN ROOT PARA VER DB -->
-    <div id="root-login-modal" style="display: none; position: fixed; inset: 0; z-index: 15600;" class="hidden fixed inset-0 z-[15600] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <!-- MODAL INICIO DE SESIÓN ROOT -->
+    <div id="root-login-modal" style="display: none; position: fixed; inset: 0; z-index: 25600;" class="hidden fixed inset-0 z-[25600] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 sm:p-7 animate-fade-in">
             <span class="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                Acceso SQL · Ver DB
+                Acceso Root
             </span>
             <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2">Iniciar sesión como root</h3>
             <p class="text-xs text-slate-600 mt-1">
-                Ingresa la contraseña exclusiva de <strong>root</strong> para acceder al control total de las tablas SQL.
+                Ingresa la contraseña exclusiva de <strong>root</strong> para continuar.
             </p>
             <form id="form-root-login" onsubmit="handleRootLoginSubmit(event)" class="mt-5 space-y-4">
                 <div>
@@ -1218,13 +1345,13 @@ notify pgrst, 'reload schema';</pre>
                 <p id="root-login-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
                 <div class="pt-1 flex justify-end gap-2">
                     <button type="button" onclick="closeRootLoginModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold">Cancelar</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">Entrar a Ver DB</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">Entrar</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- MODAL EXPLORADOR Y EDITOR SQL (PANEL IZQUIERDO CON TABLAS ACTIVAS) -->
+    <!-- MODAL EXPLORADOR Y EDITOR SQL -->
     <div id="sql-db-modal" style="display: none; position: fixed; inset: 0; z-index: 16000;" class="hidden fixed inset-0 z-[16000] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
@@ -1255,7 +1382,6 @@ notify pgrst, 'reload schema';</pre>
             </div>
 
             <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
-                <!-- SIDEBAR IZQUIERDA CON TABLAS ACTIVAS -->
                 <aside class="w-full md:w-64 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 p-4 space-y-2 shrink-0 overflow-y-auto">
                     <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2 pb-1">Tablas activas</span>
                     <button id="sql-tab-colaboradores" type="button" onclick="switchSqlTable('colaboradores')"
@@ -1280,7 +1406,6 @@ notify pgrst, 'reload schema';</pre>
                     </button>
                 </aside>
 
-                <!-- CONTENIDO DE LA TABLA SELECCIONADA -->
                 <div class="flex-1 flex flex-col overflow-hidden p-4 sm:p-6 gap-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <input type="text" id="sql-table-search" oninput="renderSqlTableViewer()"
@@ -1303,7 +1428,7 @@ notify pgrst, 'reload schema';</pre>
     </div>
 
     <!-- MODAL INSERTAR / EDITAR FILA EN TABLA SQL -->
-    <div id="sql-row-edit-modal" style="display: none; position: fixed; inset: 0; z-index: 17000;" class="hidden fixed inset-0 z-[17000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="sql-row-edit-modal" style="display: none; position: fixed; inset: 0; z-index: 30000;" class="hidden fixed inset-0 z-[30000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div>
@@ -1335,8 +1460,8 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <!-- MODAL ADVERTENCIA DE CIERRE POR INACTIVIDAD (SOLO 1 TEMPORIZADOR) -->
-    <div id="inactivity-warning-modal" style="display: none; position: fixed; inset: 0; z-index: 19000;" class="hidden fixed inset-0 z-[19000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <!-- MODAL ADVERTENCIA DE CIERRE POR INACTIVIDAD -->
+    <div id="inactivity-warning-modal" style="display: none; position: fixed; inset: 0; z-index: 40000;" class="hidden fixed inset-0 z-[40000] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-2xl border-2 border-amber-300 max-w-md w-full p-6 sm:p-7 animate-fade-in text-center space-y-5">
             <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center mx-auto">
                 <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -1403,8 +1528,8 @@ notify pgrst, 'reload schema';</pre>
         </div>
     </div>
 
-    <!-- MODAL CONFIRMACIÓN -->
-    <div id="confirm-modal" style="display: none; position: fixed; inset: 0; z-index: 15000;" class="hidden fixed inset-0 z-[15000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <!-- MODAL CONFIRMACIÓN (SIEMPRE POR ENCIMA DE TODO) -->
+    <div id="confirm-modal" style="display: none; position: fixed; inset: 0; z-index: 99990;" class="hidden fixed inset-0 z-[99990] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-6 animate-fade-in">
             <h3 id="confirm-modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
             <p id="confirm-modal-message" class="text-xs sm:text-sm text-slate-600 mt-2"></p>
@@ -1552,6 +1677,7 @@ notify pgrst, 'reload schema';</pre>
             ADMINS: 'sikat_control_asistencia_admins_v2',
             LOGS: 'sikat_control_asistencia_logs_v2',
             INCIDENTS: 'sikat_control_asistencia_incidents_v1',
+            VACATIONS: 'ml_control_asistencia_vacations_v1',
             ROOT_CREDS: 'sikat_root_db_credentials_v1',
             SUPABASE_URL: 'sikat_supabase_url_v1',
             SUPABASE_KEY: 'sikat_supabase_key_v1'
@@ -1591,7 +1717,6 @@ notify pgrst, 'reload schema';</pre>
             }
         ];
 
-        // Sin credenciales root en el código fuente.
         var DEFAULT_ADMINS = [
             {
                 id: 'ADM-1',
@@ -1606,6 +1731,7 @@ notify pgrst, 'reload schema';</pre>
         var INCIDENT_TYPES = [
             { key: 'RETARDO_JUSTIFICADO', label: 'Retardo justificado' },
             { key: 'VACACIONES', label: 'Vacaciones' },
+            { key: 'INCAPACIDAD', label: 'Incapacidad' },
             { key: 'PERMISO_SIN_GOCE', label: 'Permiso sin goce' },
             { key: 'PERMISO_CON_GOCE', label: 'Permiso con goce' },
             { key: 'FALTA', label: 'Falta' }
@@ -1659,21 +1785,26 @@ notify pgrst, 'reload schema';</pre>
             admins: [],
             logs: [],
             incidents: [],
+            vacations: [],
+            pendingAlertChanges: {},
             supabaseUrl: '',
             supabaseKey: '',
             gps: { active: false, lat: null, lng: null, accuracy: null },
             selectedEmployee: null,
+            myRecordsVerifiedEmp: null,
             currentAdmin: null,
             rootDbAuthenticated: false,
+            pendingRootAction: null,
             watchId: null,
             pendingConfirmCallback: null,
-            // Temporizador basado en timestamps absolutos (funciona en segundo plano)
             inactivityWarningAtMs: null,
             inactivityLogoutAtMs: null,
             inactivityTickInterval: null,
             isInactivityWarningOpen: false,
             activeSqlTable: 'colaboradores',
-            editingSqlRowId: null
+            editingSqlRowId: null,
+            dashboardMap: null,
+            dashboardMarkersLayer: null
         };
 
         window.addEventListener('DOMContentLoaded', function() {
@@ -1686,10 +1817,40 @@ notify pgrst, 'reload schema';</pre>
             initAlertsDefaultDates();
             renderRecentLogs();
             renderSupabaseConfigUI();
+            updateShareLinkUI();
             updateActionButtonsState();
             bindAdminActivityListeners();
             if (isSupabaseConfigured()) syncWithSupabase(false);
         });
+
+        function updateShareLinkUI() {
+            var el = document.getElementById('share-page-url-text');
+            if (el) el.textContent = window.location.href;
+        }
+
+        function copyShareLink() {
+            var url = window.location.href;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function() {
+                    showToast('Vínculo copiado al portapapeles.', 'success');
+                }).catch(function() {
+                    showToast('No se pudo copiar el vínculo.', 'error');
+                });
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = url;
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); showToast('Vínculo copiado al portapapeles.', 'success'); }
+                catch (e) { showToast('No se pudo copiar el vínculo.', 'error'); }
+                document.body.removeChild(ta);
+            }
+        }
+
+        function shareLinkWhatsApp() {
+            var text = 'Accede a M&L control de asistencia: ' + window.location.href;
+            window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
+        }
 
         function getTodayISO() {
             var now = new Date();
@@ -1707,7 +1868,7 @@ notify pgrst, 'reload schema';</pre>
         }
 
         /* =====================================================================
-           INACTIVIDAD CON TIMESTAMPS ABSOLUTOS (RESISTENTE A CAMBIO DE PESTAÑA)
+           INACTIVIDAD CON TIMESTAMPS ABSOLUTOS
         ===================================================================== */
         function bindAdminActivityListeners() {
             ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(function(evtName) {
@@ -1718,7 +1879,6 @@ notify pgrst, 'reload schema';</pre>
                 }, { passive: true });
             });
 
-            // Al volver a la pestaña/ventana, evaluar inmediatamente si ya expiró
             document.addEventListener('visibilitychange', function() {
                 if (!document.hidden) evaluateInactivityClock();
             });
@@ -1760,7 +1920,7 @@ notify pgrst, 'reload schema';</pre>
             if (now >= state.inactivityLogoutAtMs) {
                 clearAdminInactivityTimers();
                 hideInactivityWarningModal();
-                logoutAdmin('Sesión cerrada automáticamente por inactividad.', 'warning');
+                logoutAdmin('Su sesión se ha cerrado por falta de inactividad.', 'warning');
                 return;
             }
 
@@ -1938,6 +2098,7 @@ notify pgrst, 'reload schema';</pre>
                 var rawAdmins = localStorage.getItem(STORAGE_KEYS.ADMINS);
                 var rawLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
                 var rawIncidents = localStorage.getItem(STORAGE_KEYS.INCIDENTS);
+                var rawVacations = localStorage.getItem(STORAGE_KEYS.VACATIONS);
                 var savedUrl = localStorage.getItem(STORAGE_KEYS.SUPABASE_URL);
                 var savedKey = localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY);
 
@@ -1950,7 +2111,6 @@ notify pgrst, 'reload schema';</pre>
 
                 var loadedAdmins = rawAdmins ? JSON.parse(rawAdmins) : DEFAULT_ADMINS.slice();
                 if (!Array.isArray(loadedAdmins) || loadedAdmins.length === 0) loadedAdmins = DEFAULT_ADMINS.slice();
-                // Asegurar que no quede un usuario root hardcodeado dentro de admins de Administrar datos
                 loadedAdmins = loadedAdmins.filter(function(a) { return String(a.username || '').toLowerCase() !== 'root'; });
                 if (loadedAdmins.length === 0) loadedAdmins = DEFAULT_ADMINS.slice();
                 state.admins = loadedAdmins;
@@ -1964,6 +2124,7 @@ notify pgrst, 'reload schema';</pre>
                 });
 
                 state.incidents = rawIncidents ? JSON.parse(rawIncidents) : [];
+                state.vacations = rawVacations ? JSON.parse(rawVacations) : [];
 
                 var cleanedSavedUrl = normalizeSupabaseUrl(savedUrl);
                 var cleanedPreUrl = normalizeSupabaseUrl(PRECONFIGURED_SUPABASE_URL);
@@ -1980,6 +2141,7 @@ notify pgrst, 'reload schema';</pre>
                 state.admins = DEFAULT_ADMINS.slice();
                 state.logs = [];
                 state.incidents = [];
+                state.vacations = [];
             }
         }
 
@@ -1988,6 +2150,7 @@ notify pgrst, 'reload schema';</pre>
         function saveAdmins() { localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(state.admins)); }
         function saveLogs() { localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs)); }
         function saveIncidents() { localStorage.setItem(STORAGE_KEYS.INCIDENTS, JSON.stringify(state.incidents)); }
+        function saveVacations() { localStorage.setItem(STORAGE_KEYS.VACATIONS, JSON.stringify(state.vacations)); }
 
         function startClock() {
             var update = function() {
@@ -2065,7 +2228,7 @@ notify pgrst, 'reload schema';</pre>
             var selectEl = document.getElementById('employee-select');
             var overtimeSelectEl = document.getElementById('overtime-employee-select');
             var filterSelectEl = document.getElementById('filter-employee-select');
-            var history30SelectEl = document.getElementById('history30-employee-select');
+            var history10SelectEl = document.getElementById('history10-employee-select');
             var alertsEmpFilterEl = document.getElementById('alerts-employee-filter');
             var myRecordsSelectEl = document.getElementById('my-records-employee-select');
             var noActiveHint = document.getElementById('no-active-employees-hint');
@@ -2132,7 +2295,7 @@ notify pgrst, 'reload schema';</pre>
             };
 
             fillAllSelect(filterSelectEl, 'Todos los colaboradores');
-            fillAllSelect(history30SelectEl, 'Todos los colaboradores');
+            fillAllSelect(history10SelectEl, 'Todos los colaboradores');
             if (alertsEmpFilterEl) {
                 var prevA = alertsEmpFilterEl.value;
                 alertsEmpFilterEl.innerHTML = '<option value="">Todos los activos</option>';
@@ -2240,7 +2403,7 @@ notify pgrst, 'reload schema';</pre>
         function sendWhatsAppAccessCode(employee) {
             var digits = getPhoneDigits(employee.phone);
             var waPhone = digits.length === 10 ? '52' + digits : digits;
-            var text = 'SIKAT control de asistencia: Hola ' + employee.name + ', tu código personal de acceso es: ' + employee.accessCode + '.';
+            var text = 'M&L control de asistencia: Hola ' + employee.name + ', tu código personal de acceso es: ' + employee.accessCode + '.';
             if (!waPhone) return;
             window.open('https://wa.me/' + waPhone + '?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
         }
@@ -2261,34 +2424,14 @@ notify pgrst, 'reload schema';</pre>
             updateActionButtonsState();
         }
 
-        function checkOvertimeEligibilityNow(employee) {
-            if (!employee) return { eligible: false, reason: 'Selecciona un colaborador activo.', windowLabel: 'Sin colaborador' };
-            var sched = getEmployeeScheduleInfo(employee);
+        function isInsideBaseShiftNow(employee) {
+            if (!employee) return false;
             var now = new Date();
             var dayOfWeek = now.getDay();
+            if (dayOfWeek === 0 || dayOfWeek === 6) return false;
+            var sched = getEmployeeScheduleInfo(employee);
             var nowMins = now.getHours() * 60 + now.getMinutes();
-
-            if (dayOfWeek === 0 || dayOfWeek === 6) {
-                return {
-                    eligible: true,
-                    reason: 'Envía tu tiempo extra, recuerda que deberá ser autorizado por tu supervisor.',
-                    windowLabel: 'Fin de semana (' + sched.label + ')'
-                };
-            }
-
-            if (nowMins >= sched.endMinutes) {
-                return {
-                    eligible: true,
-                    reason: 'Envía tu tiempo extra, recuerda que deberá ser autorizado por tu supervisor.',
-                    windowLabel: 'Disponible desde ' + sched.shiftEnd + ' hrs'
-                };
-            }
-
-            return {
-                eligible: false,
-                reason: 'El módulo de Tiempo Extra se habilita al finalizar tu horario laboral a las ' + sched.shiftEnd + ' hrs.',
-                windowLabel: 'Habilita a las ' + sched.shiftEnd + ' hrs'
-            };
+            return nowMins >= sched.startMinutes && nowMins < sched.endMinutes;
         }
 
         function updateActionButtonsState() {
@@ -2298,6 +2441,7 @@ notify pgrst, 'reload schema';</pre>
             var btnOtOut = document.getElementById('btn-overtime-out');
             var banner = document.getElementById('lock-reason-banner');
             var otBanner = document.getElementById('overtime-module-status-banner');
+            var otBaseWarn = document.getElementById('overtime-base-shift-warning');
             var otBadge = document.getElementById('overtime-window-badge');
             var normalStatusEl = document.getElementById('normal-code-status');
             var otStatusEl = document.getElementById('overtime-code-status');
@@ -2321,22 +2465,28 @@ notify pgrst, 'reload schema';</pre>
                     normalStatusEl.textContent = 'Selecciona un colaborador e ingresa tu código para activar Ingreso/Salida.';
                 } else if (!normalCode) {
                     normalStatusEl.className = 'text-xs font-semibold text-amber-800';
-                    normalStatusEl.textContent = 'Ingresa tu código en Horas Normales para activar Ingreso/Salida.';
+                    normalStatusEl.textContent = 'Ingresa tu código en Horas Base para activar Ingreso/Salida.';
                 } else if (isNormalCodeValid) {
                     normalStatusEl.className = 'text-xs font-semibold text-emerald-700';
-                    normalStatusEl.textContent = '✓ Código verificado en Horas Normales.';
+                    normalStatusEl.textContent = '✓ Código verificado en Horas Base.';
                 } else {
                     normalStatusEl.className = 'text-xs font-semibold text-rose-600';
-                    normalStatusEl.textContent = '✕ Código incorrecto en Horas Normales.';
+                    normalStatusEl.textContent = '✕ Código incorrecto en Horas Base.';
                 }
             }
 
-            var otCheck = checkOvertimeEligibilityNow(matchedEmployee);
+            var insideBase = matchedEmployee ? isInsideBaseShiftNow(matchedEmployee) : false;
             if (otBadge) {
-                otBadge.textContent = otCheck.windowLabel;
-                otBadge.className = otCheck.eligible
-                    ? 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 shrink-0'
-                    : 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 shrink-0';
+                otBadge.textContent = matchedEmployee
+                    ? (insideBase ? 'Dentro de jornada base' : 'Disponible')
+                    : 'Disponible';
+                otBadge.className = insideBase
+                    ? 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 shrink-0'
+                    : 'self-start sm:self-center text-xs font-mono font-bold px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 shrink-0';
+            }
+
+            if (otBaseWarn) {
+                otBaseWarn.classList.toggle('hidden', !insideBase);
             }
 
             if (otStatusEl) {
@@ -2349,9 +2499,6 @@ notify pgrst, 'reload schema';</pre>
                 } else if (!isOtCodeValid) {
                     otStatusEl.className = 'text-xs font-semibold text-rose-600';
                     otStatusEl.textContent = '✕ Código incorrecto en Tiempo Extra.';
-                } else if (!otCheck.eligible) {
-                    otStatusEl.className = 'text-xs font-semibold text-amber-800';
-                    otStatusEl.textContent = '✓ Código válido — ' + otCheck.reason;
                 } else if (!isGpsValid) {
                     otStatusEl.className = 'text-xs font-semibold text-rose-600';
                     otStatusEl.textContent = '✓ Código válido — Activa el GPS para habilitar los botones.';
@@ -2367,11 +2514,11 @@ notify pgrst, 'reload schema';</pre>
 
             if (banner) {
                 banner.innerHTML = canRegisterNormal
-                    ? 'Horas normales habilitadas para <strong>' + escapeHTML(matchedEmployee.name) + '</strong> con GPS activo.'
+                    ? 'Horas base habilitadas para <strong>' + escapeHTML(matchedEmployee.name) + '</strong> con GPS activo.'
                     : 'Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en este bloque</strong>.';
             }
 
-            var canRegisterOvertime = isGpsValid && Boolean(matchedEmployee) && isOtCodeValid && otCheck.eligible;
+            var canRegisterOvertime = isGpsValid && Boolean(matchedEmployee) && isOtCodeValid;
             if (btnOtIn) btnOtIn.disabled = !canRegisterOvertime;
             if (btnOtOut) btnOtOut.disabled = !canRegisterOvertime;
 
@@ -2396,7 +2543,7 @@ notify pgrst, 'reload schema';</pre>
                 showToast(
                     isOvertime
                         ? 'Código inválido en el bloque de Tiempo Extra.'
-                        : 'Código inválido en el bloque de Horas Normales.',
+                        : 'Código inválido en el bloque de Horas Base.',
                     'error'
                 );
                 return;
@@ -2405,72 +2552,76 @@ notify pgrst, 'reload schema';</pre>
                 showToast('El GPS es obligatorio.', 'error');
                 return;
             }
-            if (isOvertime) {
-                var otCheck = checkOvertimeEligibilityNow(activeEmp);
-                if (!otCheck.eligible) {
-                    showToast(otCheck.reason, 'error');
-                    return;
+
+            var executeSave = function() {
+                var now = new Date();
+                var dateISO = getTodayISO();
+                var timeStr = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+                var mapsUrl = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
+
+                var record = {
+                    id: 'REG-' + Date.now(),
+                    date: dateISO,
+                    time: timeStr,
+                    type: movementType,
+                    employeeId: activeEmp.id,
+                    employeeName: activeEmp.name,
+                    curp: activeEmp.curp,
+                    nss: activeEmp.nss,
+                    phone: activeEmp.phone || '',
+                    lat: state.gps.lat,
+                    lng: state.gps.lng,
+                    accuracy: state.gps.accuracy || 0,
+                    mapsUrl: mapsUrl,
+                    overtimeApproved: false,
+                    weekendOvertime: false
+                };
+
+                state.logs.unshift(record);
+                saveLogs();
+                renderRecentLogs();
+                if (state.currentAdmin) {
+                    renderReportsDashboardAndTable();
+                    renderOvertimeAuthTable();
                 }
-            }
 
-            var now = new Date();
-            var dateISO = getTodayISO();
-            var timeStr = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-            var mapsUrl = 'https://www.google.com/maps?q=' + state.gps.lat + ',' + state.gps.lng;
+                if (isSupabaseConfigured()) {
+                    supabaseRequest('registros_asistencia', 'POST', {
+                        id: record.id,
+                        date: record.date,
+                        time: record.time,
+                        type: record.type,
+                        employee_id: record.employeeId,
+                        employee_name: record.employeeName,
+                        curp: record.curp,
+                        nss: record.nss,
+                        phone: record.phone,
+                        lat: record.lat,
+                        lng: record.lng,
+                        accuracy: record.accuracy,
+                        maps_url: record.mapsUrl,
+                        overtime_approved: false,
+                        weekend_overtime: false
+                    }, { 'Prefer': 'return=minimal' }).catch(function(err) {
+                        console.warn('Error al guardar en Supabase:', err);
+                    });
+                }
 
-            var record = {
-                id: 'REG-' + Date.now(),
-                date: dateISO,
-                time: timeStr,
-                type: movementType,
-                employeeId: activeEmp.id,
-                employeeName: activeEmp.name,
-                curp: activeEmp.curp,
-                nss: activeEmp.nss,
-                phone: activeEmp.phone || '',
-                lat: state.gps.lat,
-                lng: state.gps.lng,
-                accuracy: state.gps.accuracy || 0,
-                mapsUrl: mapsUrl,
-                overtimeApproved: false,
-                weekendOvertime: false
+                showToast(getMovementLabel(movementType) + ' registrado para ' + activeEmp.name + ' (' + timeStr + ').', 'success');
+                clearSelectedEmployee();
             };
 
-            state.logs.unshift(record);
-            saveLogs();
-            renderRecentLogs();
-            if (state.currentAdmin) {
-                renderReportsDashboardAndTable();
-                renderOvertimeAuthTable();
+            if (isOvertime && isInsideBaseShiftNow(activeEmp)) {
+                openConfirmModal(
+                    'Tiempo extra dentro de jornada base',
+                    'Se está realizando un registro de tiempo extra dentro del horario de la jornada base. ¿Desea continuar?',
+                    executeSave
+                );
+                return;
             }
-
-            if (isSupabaseConfigured()) {
-                supabaseRequest('registros_asistencia', 'POST', {
-                    id: record.id,
-                    date: record.date,
-                    time: record.time,
-                    type: record.type,
-                    employee_id: record.employeeId,
-                    employee_name: record.employeeName,
-                    curp: record.curp,
-                    nss: record.nss,
-                    phone: record.phone,
-                    lat: record.lat,
-                    lng: record.lng,
-                    accuracy: record.accuracy,
-                    maps_url: record.mapsUrl,
-                    overtime_approved: false,
-                    weekend_overtime: false
-                }, { 'Prefer': 'return=minimal' }).catch(function(err) {
-                    console.warn('Error al guardar en Supabase:', err);
-                });
-            }
-
-            showToast(getMovementLabel(movementType) + ' registrado para ' + activeEmp.name + ' (' + timeStr + ').', 'success');
-            clearSelectedEmployee();
+            executeSave();
         }
 
-        // SOLO REGISTROS DEL DÍA ACTUAL EN ADMINISTRAR DATOS
         function renderRecentLogs() {
             var tbody = document.getElementById('recent-logs-tbody');
             var countBadge = document.getElementById('recent-logs-count');
@@ -2556,6 +2707,7 @@ notify pgrst, 'reload schema';</pre>
             closeSqlRowFormModal();
             closeSqlDatabaseModal();
             state.rootDbAuthenticated = false;
+            state.pendingRootAction = null;
             var wasLoggedIn = Boolean(state.currentAdmin);
             state.currentAdmin = null;
             returnToChecker();
@@ -2569,7 +2721,7 @@ notify pgrst, 'reload schema';</pre>
         }
 
         /* =====================================================================
-           FLUJO VER DB: PRIMERA VEZ -> GENERAR CREDENCIALES ROOT -> LOGIN ROOT
+           ACCESO ROOT (VER DB, CONEXIÓN SQL DB, ADMINISTRADORES DEL SISTEMA)
         ===================================================================== */
         function getStoredRootCreds() {
             try {
@@ -2580,7 +2732,7 @@ notify pgrst, 'reload schema';</pre>
             }
         }
 
-        function openVerDbEntryPoint() {
+        function requireRootThen(actionCallback) {
             if (!state.currentAdmin) {
                 openLoginModal();
                 return;
@@ -2588,7 +2740,7 @@ notify pgrst, 'reload schema';</pre>
             resetAdminInactivityTimer();
             var rootCreds = getStoredRootCreds();
             if (!rootCreds || !rootCreds.password) {
-                // Primera vez: generar credenciales root
+                state.pendingRootAction = actionCallback;
                 document.getElementById('form-root-setup').reset();
                 document.getElementById('root-setup-username').value = 'root';
                 document.getElementById('root-setup-error').classList.add('hidden');
@@ -2596,10 +2748,21 @@ notify pgrst, 'reload schema';</pre>
                 modal.classList.remove('hidden');
                 modal.style.display = 'flex';
             } else if (!state.rootDbAuthenticated) {
+                state.pendingRootAction = actionCallback;
                 openRootLoginModal();
             } else {
-                openSqlDatabaseModal();
+                actionCallback();
             }
+        }
+
+        function openVerDbEntryPoint() {
+            requireRootThen(openSqlDatabaseModal);
+        }
+
+        function openSystemRootProtectedTab(subName) {
+            requireRootThen(function() {
+                switchSystemSubTab(subName);
+            });
         }
 
         function closeRootSetupModal() {
@@ -2663,11 +2826,75 @@ notify pgrst, 'reload schema';</pre>
             }
             state.rootDbAuthenticated = true;
             closeRootLoginModal();
-            openSqlDatabaseModal();
+            var cb = state.pendingRootAction;
+            state.pendingRootAction = null;
+            if (typeof cb === 'function') cb();
         }
 
         /* =====================================================================
-           EXPLORADOR Y EDITOR SQL (CONTROL TOTAL + SIDEBAR IZQUIERDA)
+           MAPA EN DASHBOARD (PUNTOS VERDES: HORAS BASE, AMARILLOS: TIEMPO EXTRA)
+        ===================================================================== */
+        function renderDashboardMap() {
+            var mapEl = document.getElementById('dashboard-map');
+            if (!mapEl || typeof L === 'undefined') return;
+
+            if (!state.dashboardMap) {
+                state.dashboardMap = L.map('dashboard-map').setView([20.659698, -103.349609], 11);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap'
+                }).addTo(state.dashboardMap);
+                state.dashboardMarkersLayer = L.layerGroup().addTo(state.dashboardMap);
+            }
+
+            state.dashboardMarkersLayer.clearLayers();
+            var today = getTodayISO();
+            var todayLogs = (state.logs || []).filter(function(l) { return l.date === today; }).slice().sort(function(a, b) {
+                return (parseLogTimestampMs(a) || 0) - (parseLogTimestampMs(b) || 0);
+            });
+
+            var activeBase = {};
+            var activeOt = {};
+
+            todayLogs.forEach(function(log) {
+                var key = log.employeeId || log.curp || log.employeeName;
+                var t = String(log.type || '').toUpperCase();
+                if (t === 'ENTRADA') activeBase[key] = log;
+                else if (t === 'SALIDA') delete activeBase[key];
+                else if (t === 'TIEMPO_EXTRA_INICIO') activeOt[key] = log;
+                else if (t === 'TIEMPO_EXTRA_FIN') delete activeOt[key];
+            });
+
+            var bounds = [];
+            Object.keys(activeBase).forEach(function(k) {
+                var l = activeBase[k];
+                if (!l.lat || !l.lng) return;
+                var m = L.circleMarker([l.lat, l.lng], {
+                    radius: 10, fillColor: '#10b981', color: '#065f46', weight: 2, opacity: 1, fillOpacity: 0.9
+                }).bindPopup('<strong>' + escapeHTML(l.employeeName) + '</strong><br>Horas Base · Ingreso: ' + escapeHTML(l.time));
+                m.addTo(state.dashboardMarkersLayer);
+                bounds.push([l.lat, l.lng]);
+            });
+
+            Object.keys(activeOt).forEach(function(k) {
+                var l = activeOt[k];
+                if (!l.lat || !l.lng) return;
+                var m = L.circleMarker([l.lat, l.lng], {
+                    radius: 10, fillColor: '#facc15', color: '#854d0e', weight: 2, opacity: 1, fillOpacity: 0.95
+                }).bindPopup('<strong>' + escapeHTML(l.employeeName) + '</strong><br>Tiempo Extra · Inicio: ' + escapeHTML(l.time));
+                m.addTo(state.dashboardMarkersLayer);
+                bounds.push([l.lat, l.lng]);
+            });
+
+            setTimeout(function() {
+                state.dashboardMap.invalidateSize();
+                if (bounds.length > 0) {
+                    state.dashboardMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+                }
+            }, 150);
+        }
+
+        /* =====================================================================
+           EXPLORADOR Y EDITOR SQL
         ===================================================================== */
         function openSqlDatabaseModal() {
             if (!state.currentAdmin || !state.rootDbAuthenticated) return;
@@ -2944,8 +3171,14 @@ notify pgrst, 'reload schema';</pre>
             document.getElementById('my-records-view').classList.remove('hidden');
         }
         function closeMyRecordsView() { returnToChecker(); }
-        function handleMyRecordsEmployeeChange() { document.getElementById('my-records-results-container').classList.add('hidden'); }
-        function logoutMyRecordsSession() { document.getElementById('my-records-results-container').classList.add('hidden'); }
+        function handleMyRecordsEmployeeChange() {
+            state.myRecordsVerifiedEmp = null;
+            document.getElementById('my-records-results-container').classList.add('hidden');
+        }
+        function logoutMyRecordsSession() {
+            state.myRecordsVerifiedEmp = null;
+            document.getElementById('my-records-results-container').classList.add('hidden');
+        }
 
         function handleMyRecordsAuth(e) {
             e.preventDefault();
@@ -2956,6 +3189,7 @@ notify pgrst, 'reload schema';</pre>
                 document.getElementById('my-records-auth-error').classList.remove('hidden');
                 return;
             }
+            state.myRecordsVerifiedEmp = emp;
             document.getElementById('my-records-auth-error').classList.add('hidden');
             var ownLogs = state.logs.filter(function(l) {
                 return l.employeeId === emp.id || String(l.curp || '').toUpperCase() === emp.curp.toUpperCase();
@@ -2972,10 +3206,126 @@ notify pgrst, 'reload schema';</pre>
                         ? (log.overtimeApproved
                             ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Autorizado por Admin</span>'
                             : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Pendiente de autorización</span>')
-                        : '<span class="text-xs text-slate-500">Jornada ordinaria</span>';
+                        : '<span class="text-xs text-slate-500">Horas base</span>';
                     return '<tr><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(log.date) + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(log.time) + '</td><td class="py-3 px-4 font-semibold">' + escapeHTML(getMovementLabel(log.type)) + '</td><td class="py-3 px-4">' + authStatus + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(log.lat + ', ' + log.lng) + '</td></tr>';
                 }).join('');
             document.getElementById('my-records-results-container').classList.remove('hidden');
+        }
+
+        /* =====================================================================
+           SOLICITUD DE VACACIONES
+        ===================================================================== */
+        function openVacationRequestModal() {
+            if (!state.myRecordsVerifiedEmp) return;
+            var today = getTodayISO();
+            document.getElementById('vac-start-date').value = today;
+            document.getElementById('vac-end-date').value = today;
+            updateVacationSummary();
+            var modal = document.getElementById('vacation-request-modal');
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+        function closeVacationRequestModal() {
+            var modal = document.getElementById('vacation-request-modal');
+            if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
+        }
+        function getVacationDatesArray(startISO, endISO) {
+            var arr = [];
+            if (!startISO || !endISO || startISO > endISO) return arr;
+            var pS = startISO.split('-').map(Number);
+            var pE = endISO.split('-').map(Number);
+            var cur = new Date(pS[0], pS[1] - 1, pS[2]);
+            var end = new Date(pE[0], pE[1] - 1, pE[2]);
+            var guard = 0;
+            while (cur <= end && guard < 120) {
+                arr.push(cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0') + '-' + String(cur.getDate()).padStart(2, '0'));
+                cur.setDate(cur.getDate() + 1);
+                guard++;
+            }
+            return arr;
+        }
+        function updateVacationSummary() {
+            var s = document.getElementById('vac-start-date').value;
+            var e = document.getElementById('vac-end-date').value;
+            var box = document.getElementById('vac-summary-box');
+            if (!s || !e || s > e) {
+                box.innerHTML = '<span class="text-rose-700 font-semibold">La fecha de término debe ser igual o posterior a la de inicio.</span>';
+                return;
+            }
+            var days = getVacationDatesArray(s, e).length;
+            box.innerHTML = '<strong>Resumen de tu solicitud:</strong><br>Del <strong>' + escapeHTML(s) + '</strong> al <strong>' + escapeHTML(e) + '</strong> (' + days + (days === 1 ? ' día' : ' días') + ').';
+        }
+        function submitVacationRequest(ev) {
+            ev.preventDefault();
+            if (!state.myRecordsVerifiedEmp) return;
+            var s = document.getElementById('vac-start-date').value;
+            var e = document.getElementById('vac-end-date').value;
+            if (!s || !e || s > e) {
+                showToast('Verifica el rango de fechas.', 'error');
+                return;
+            }
+            var days = getVacationDatesArray(s, e).length;
+            state.vacations.unshift({
+                id: 'VAC-' + Date.now(),
+                employeeId: state.myRecordsVerifiedEmp.id,
+                employeeName: state.myRecordsVerifiedEmp.name,
+                startDate: s,
+                endDate: e,
+                days: days,
+                approved: false,
+                createdAt: getTodayISO()
+            });
+            saveVacations();
+            closeVacationRequestModal();
+            showToast('Solicitud de vacaciones enviada para autorización.', 'success');
+        }
+
+        function toggleVacationApproval(vacId, isChecked) {
+            var vac = state.vacations.find(function(v) { return v.id === vacId; });
+            if (!vac) return;
+            vac.approved = Boolean(isChecked);
+            saveVacations();
+            if (vac.approved) {
+                var dates = getVacationDatesArray(vac.startDate, vac.endDate);
+                dates.forEach(function(dIso) {
+                    var idx = state.incidents.findIndex(function(x) { return x.employeeId === vac.employeeId && x.date === dIso; });
+                    var rec = { id: 'INC-' + vac.employeeId + '-' + dIso, employeeId: vac.employeeId, date: dIso, category: 'VACACIONES', updatedAt: getTodayISO(), fromVacationAuth: true };
+                    if (idx >= 0) state.incidents[idx] = rec;
+                    else state.incidents.push(rec);
+                });
+                saveIncidents();
+            }
+            renderVacationAuthTable();
+            showToast(vac.approved ? 'Vacaciones autorizadas y prellenadas en Alertas.' : 'Autorización de vacaciones removida.', vac.approved ? 'success' : 'info');
+        }
+
+        function renderVacationAuthTable() {
+            var tbody = document.getElementById('vacation-auth-tbody');
+            var badge = document.getElementById('vacation-pending-badge');
+            var pending = (state.vacations || []).filter(function(v) { return !v.approved; }).length;
+            if (badge) badge.textContent = pending + ' pendientes';
+            if (!tbody) return;
+            if (!state.vacations || state.vacations.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin solicitudes de vacaciones.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = state.vacations.map(function(v) {
+                return '<tr class="hover:bg-slate-50/80">' +
+                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(v.employeeName) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs">' + escapeHTML(v.startDate) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs">' + escapeHTML(v.endDate) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs">' + v.days + '</td>' +
+                    '<td class="py-3 px-4 text-center">' +
+                        '<label class="inline-flex items-center gap-2 cursor-pointer px-2.5 py-1 rounded-lg border ' +
+                            (v.approved ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-slate-50 border-slate-300 text-slate-700') + '">' +
+                            '<input type="checkbox" ' + (v.approved ? 'checked ' : '') +
+                                'onchange="toggleVacationApproval(\'' + escapeHTML(v.id) + '\', this.checked)" ' +
+                                'class="w-4 h-4 rounded text-emerald-600">' +
+                            '<span class="text-xs font-bold">' + (v.approved ? 'Autorizado' : 'Autorizar') + '</span>' +
+                        '</label>' +
+                    '</td>' +
+                '</tr>';
+            }).join('');
         }
 
         function switchAdminTab(tabName) {
@@ -2989,26 +3339,27 @@ notify pgrst, 'reload schema';</pre>
                     : 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all';
             });
             if (tabName === 'employees') {
-                switchEmployeeSubTab('list');
+                switchEmployeeSubTab('add');
                 renderRecentLogs();
                 renderAlertsTab();
             }
             if (tabName === 'dashboard') {
                 populateEmployeeDropdowns();
                 renderReportsDashboardAndTable();
+                renderDashboardMap();
             }
             if (tabName === 'overtime') {
                 renderOvertimeAuthTable();
+                renderVacationAuthTable();
             }
             if (tabName === 'system') {
-                switchSystemSubTab('sql');
-                renderAdminUsersTable();
-                renderSupabaseConfigUI();
+                switchSystemSubTab('blank');
+                updateShareLinkUI();
             }
         }
 
         function switchEmployeeSubTab(subName) {
-            ['list', 'history30', 'add', 'alerts'].forEach(function(s) {
+            ['add', 'today', 'list', 'history10', 'alerts'].forEach(function(s) {
                 var sec = document.getElementById('emp-sub-' + s);
                 var btn = document.getElementById('emp-sub-btn-' + s);
                 var active = s === subName;
@@ -3025,12 +3376,15 @@ notify pgrst, 'reload schema';</pre>
                     }
                 }
             });
+            if (subName === 'today') renderRecentLogs();
             if (subName === 'list') renderAdminEmployeesTable();
-            if (subName === 'history30') { populateEmployeeDropdowns(); renderLast30DaysTable(); }
+            if (subName === 'history10') { populateEmployeeDropdowns(); renderLast10DaysTable(); }
             if (subName === 'alerts') { populateEmployeeDropdowns(); renderAlertsTab(); }
         }
 
         function switchSystemSubTab(subName) {
+            var blank = document.getElementById('sys-sub-blank');
+            if (blank) blank.classList.toggle('hidden', subName !== 'blank');
             ['sql', 'admins'].forEach(function(s) {
                 var sec = document.getElementById('sys-sub-' + s);
                 var btn = document.getElementById('sys-sub-btn-' + s);
@@ -3045,16 +3399,16 @@ notify pgrst, 'reload schema';</pre>
         }
 
         /* =====================================================================
-           EMPLEADOS: ÚLTIMOS 30 DÍAS Y ALERTAS (LFT MÉXICO)
+           EMPLEADOS: ÚLTIMOS 10 DÍAS Y ALERTAS (LFT MÉXICO)
         ===================================================================== */
-        function renderLast30DaysTable() {
-            var tbody = document.getElementById('history30-tbody');
-            var countBadge = document.getElementById('history30-count-badge');
-            var empFilter = (document.getElementById('history30-employee-select') || {}).value || '';
+        function renderLast10DaysTable() {
+            var tbody = document.getElementById('history10-tbody');
+            var countBadge = document.getElementById('history10-count-badge');
+            var empFilter = (document.getElementById('history10-employee-select') || {}).value || '';
             if (!tbody) return;
 
             var cutoff = new Date();
-            cutoff.setDate(cutoff.getDate() - 30);
+            cutoff.setDate(cutoff.getDate() - 10);
             var cutoffISO = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
 
             var targetEmp = empFilter ? state.employees.find(function(e) { return e.id === empFilter; }) : null;
@@ -3066,9 +3420,9 @@ notify pgrst, 'reload schema';</pre>
                 return true;
             });
 
-            if (countBadge) countBadge.textContent = rows.length + ' registros (30 días)';
+            if (countBadge) countBadge.textContent = rows.length + ' registros (10 días)';
             if (rows.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin registros en los últimos 30 días.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Sin registros en los últimos 10 días.</td></tr>';
                 return;
             }
             tbody.innerHTML = rows.map(function(log) {
@@ -3084,32 +3438,52 @@ notify pgrst, 'reload schema';</pre>
             }).join('');
         }
 
-        function setAlertIncident(employeeId, dateISO, category, isChecked) {
-            var idx = state.incidents.findIndex(function(x) { return x.employeeId === employeeId && x.date === dateISO; });
-            if (!isChecked) {
-                if (idx >= 0) state.incidents.splice(idx, 1);
+        function stageAlertIncidentChange(employeeId, dateISO, category, isChecked) {
+            var key = employeeId + '|' + dateISO;
+            if (isChecked) {
+                state.pendingAlertChanges[key] = { employeeId: employeeId, date: dateISO, category: category };
             } else {
-                var rec = {
-                    id: 'INC-' + employeeId + '-' + dateISO,
-                    employeeId: employeeId,
-                    date: dateISO,
-                    category: category,
-                    updatedAt: getTodayISO()
-                };
-                if (idx >= 0) state.incidents[idx] = rec;
-                else state.incidents.push(rec);
+                state.pendingAlertChanges[key] = { employeeId: employeeId, date: dateISO, category: null };
             }
+            var btn = document.getElementById('btn-save-alert-changes');
+            if (btn) btn.disabled = Object.keys(state.pendingAlertChanges).length === 0;
+        }
+
+        function savePendingAlertChanges() {
+            var keys = Object.keys(state.pendingAlertChanges);
+            if (keys.length === 0) return;
+            keys.forEach(function(k) {
+                var ch = state.pendingAlertChanges[k];
+                var idx = state.incidents.findIndex(function(x) { return x.employeeId === ch.employeeId && x.date === ch.date; });
+                if (!ch.category) {
+                    if (idx >= 0) state.incidents.splice(idx, 1);
+                } else {
+                    var rec = {
+                        id: 'INC-' + ch.employeeId + '-' + ch.date,
+                        employeeId: ch.employeeId,
+                        date: ch.date,
+                        category: ch.category,
+                        updatedAt: getTodayISO()
+                    };
+                    if (idx >= 0) state.incidents[idx] = rec;
+                    else state.incidents.push(rec);
+                }
+            });
+            state.pendingAlertChanges = {};
             saveIncidents();
             renderAlertsTab();
             if (!document.getElementById('admin-tab-dashboard').classList.contains('hidden')) {
                 renderReportsDashboardAndTable();
             }
-            showToast('Incidencia actualizada para ' + dateISO + '.', 'info');
+            showToast('Se guardaron únicamente los cambios modificados (' + keys.length + ').', 'success');
         }
 
         function renderAlertsTab() {
             var tbody = document.getElementById('alerts-tbody');
             var badge = document.getElementById('emp-alerts-badge');
+            var saveBtn = document.getElementById('btn-save-alert-changes');
+            if (saveBtn) saveBtn.disabled = Object.keys(state.pendingAlertChanges).length === 0;
+
             var fromEl = document.getElementById('alerts-date-from');
             var toEl = document.getElementById('alerts-date-to');
             var empFilterEl = document.getElementById('alerts-employee-filter');
@@ -3147,8 +3521,11 @@ notify pgrst, 'reload schema';</pre>
                     });
                     if (!hasLog) {
                         var existing = state.incidents.find(function(inc) { return inc.employeeId === emp.id && inc.date === dIso; });
-                        if (!existing) unclassifiedCount++;
-                        missingItems.push({ date: dIso, emp: emp, incident: existing || null });
+                        var hasApprovedVac = state.vacations.some(function(v) {
+                            return v.approved && v.employeeId === emp.id && dIso >= v.startDate && dIso <= v.endDate;
+                        });
+                        if (!existing && !hasApprovedVac) unclassifiedCount++;
+                        missingItems.push({ date: dIso, emp: emp, incident: existing || null, isVacAuth: hasApprovedVac });
                     }
                 });
             });
@@ -3156,27 +3533,28 @@ notify pgrst, 'reload schema';</pre>
             if (badge) badge.textContent = String(unclassifiedCount);
             if (!tbody) return;
             if (missingItems.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-emerald-700 font-semibold">No hay alertas pendientes en este rango (fines de semana y feriados LFT excluidos).</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-emerald-700 font-semibold">No hay alertas pendientes en este rango.</td></tr>';
                 return;
             }
 
             tbody.innerHTML = missingItems.map(function(item) {
                 var sched = getEmployeeScheduleInfo(item.emp);
-                var currentCat = item.incident ? item.incident.category : '';
+                var currentCat = item.incident ? item.incident.category : (item.isVacAuth ? 'VACACIONES' : '');
+                var textColorClass = item.isVacAuth ? 'text-emerald-700 font-bold' : 'text-slate-900 font-semibold';
                 var checksHtml = INCIDENT_TYPES.map(function(it) {
                     var checked = currentCat === it.key;
                     return '<label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ' +
                         (checked ? 'bg-indigo-50 border-indigo-400 text-indigo-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50') + '">' +
                         '<input type="checkbox" ' + (checked ? 'checked ' : '') +
-                            'onchange="setAlertIncident(\'' + escapeHTML(item.emp.id) + '\', \'' + escapeHTML(item.date) + '\', \'' + it.key + '\', this.checked)" ' +
+                            'onchange="stageAlertIncidentChange(\'' + escapeHTML(item.emp.id) + '\', \'' + escapeHTML(item.date) + '\', \'' + it.key + '\', this.checked)" ' +
                             'class="w-3.5 h-3.5 rounded text-indigo-600">' +
                         '<span>' + escapeHTML(it.label) + '</span>' +
                     '</label>';
                 }).join('');
 
                 return '<tr class="hover:bg-slate-50/70">' +
-                    '<td class="py-3 px-4 font-mono text-xs font-bold text-slate-800 whitespace-nowrap">' + escapeHTML(item.date) + '</td>' +
-                    '<td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(item.emp.name) + '</td>' +
+                    '<td class="py-3 px-4 font-mono text-xs font-bold ' + (item.isVacAuth ? 'text-emerald-700' : 'text-slate-800') + ' whitespace-nowrap">' + escapeHTML(item.date) + '</td>' +
+                    '<td class="py-3 px-4 ' + textColorClass + '">' + escapeHTML(item.emp.name) + (item.isVacAuth ? ' <span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full">Vacaciones autorizadas</span>' : '') + '</td>' +
                     '<td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">' + escapeHTML(sched.label) + '</td>' +
                     '<td class="py-3 px-4"><div class="flex flex-wrap gap-1.5">' + checksHtml + '</div></td>' +
                 '</tr>';
@@ -3394,7 +3772,7 @@ notify pgrst, 'reload schema';</pre>
         }
 
         /* =====================================================================
-           AUTORIZACIÓN DE TIEMPO EXTRA (LIGA INICIO + SALIDA, CHECKBOX SOLO EN SALIDA)
+           AUTORIZACIÓN DE TIEMPO EXTRA
         ===================================================================== */
         function buildOvertimePairs() {
             var pairs = [];
@@ -3544,125 +3922,133 @@ notify pgrst, 'reload schema';</pre>
                 var empKey = (log.employeeId && String(log.employeeId).trim())
                     ? String(log.employeeId).trim()
                     : ((log.curp && String(log.curp).trim()) ? String(log.curp).trim().toUpperCase() : String(log.employeeName || 'SIN_ID'));
-
                 var schedInfo = getEmployeeScheduleInfo(log);
+
                 if (!byEmployee[empKey]) {
                     byEmployee[empKey] = {
-                        key: empKey, name: log.employeeName || 'Colaborador', curp: log.curp || '',
-                        scheduleLabel: schedInfo.label, effectiveMinutes: 0, overtimeMinutes: 0,
-                        pairs: 0, otPairs: 0, movements: 0,
-                        openOrdinaryMs: null, openOrdinaryLog: null, openOvertimeMs: null, openOvertimeLog: null
+                        key: empKey, name: log.employeeName || 'Sin nombre', curp: log.curp || '',
+                        shiftLabel: schedInfo.label,
+                        effectiveMinutes: 0, overtimeMinutes: 0, mealDeductedMinutes: 0,
+                        ordinaryPairs: 0, overtimePairs: 0,
+                        pendingOrdinaryIn: null, pendingOvertimeIn: null, totalMarks: 0
                     };
                 }
                 var empStat = byEmployee[empKey];
-                empStat.movements += 1;
+                empStat.totalMarks++;
 
                 var dateKey = log.date || 'Sin fecha';
                 if (!byDate[dateKey]) {
-                    byDate[dateKey] = { date: dateKey, movements: 0, effectiveMinutes: 0, overtimeMinutes: 0 };
+                    byDate[dateKey] = {
+                        date: dateKey, totalMarks: 0, effectiveMinutes: 0, overtimeMinutes: 0,
+                        isWeekend: isWeekendDateISO(dateKey)
+                    };
                 }
-                byDate[dateKey].movements += 1;
+                var dStat = byDate[dateKey];
+                dStat.totalMarks++;
 
                 var ts = parseLogTimestampMs(log);
                 if (t === 'ENTRADA') {
-                    ordinaryMarksCount += 1;
-                    if (!isNaN(ts) && empStat.openOrdinaryMs === null) { empStat.openOrdinaryMs = ts; empStat.openOrdinaryLog = log; }
+                    ordinaryMarksCount++;
+                    empStat.pendingOrdinaryIn = { ts: ts, date: log.date, approved: isApproved };
                 } else if (t === 'SALIDA') {
-                    ordinaryMarksCount += 1;
-                    if (!isNaN(ts) && empStat.openOrdinaryMs !== null && ts > empStat.openOrdinaryMs) {
-                        var grossMins = (ts - empStat.openOrdinaryMs) / 60000;
-                        if (grossMins <= 1440) {
-                            var entryDate = (empStat.openOrdinaryLog && empStat.openOrdinaryLog.date) || log.date;
-                            var isWeekendShift = isWeekendDateISO(entryDate) || isWeekendDateISO(log.date);
-                            var weekendConfirmed = Boolean((empStat.openOrdinaryLog && empStat.openOrdinaryLog.overtimeApproved) || isApproved);
-                            var mealDeduction = grossMins >= 360 ? MEAL_BREAK_MINUTES : 0;
-                            var netWorkedMins = Math.max(0, grossMins - mealDeduction);
-                            if (isWeekendShift) {
-                                if (weekendConfirmed) {
-                                    empStat.overtimeMinutes += netWorkedMins;
-                                    totalOvertimeMinutes += netWorkedMins;
-                                    completedOvertimePairs += 1;
-                                    if (byDate[dateKey]) byDate[dateKey].overtimeMinutes += netWorkedMins;
-                                }
-                            } else {
-                                var cappedOrdinaryMins = Math.min(netWorkedMins, schedInfo.netShiftMinutes);
-                                empStat.effectiveMinutes += cappedOrdinaryMins;
-                                empStat.pairs += 1;
-                                totalEffectiveMinutes += cappedOrdinaryMins;
-                                completedOrdinaryPairs += 1;
-                                if (byDate[dateKey]) byDate[dateKey].effectiveMinutes += cappedOrdinaryMins;
+                    ordinaryMarksCount++;
+                    if (empStat.pendingOrdinaryIn && !isNaN(empStat.pendingOrdinaryIn.ts) && !isNaN(ts) && ts > empStat.pendingOrdinaryIn.ts) {
+                        var rawMins = Math.min((ts - empStat.pendingOrdinaryIn.ts) / 60000, 1440);
+                        var inDate = empStat.pendingOrdinaryIn.date;
+                        var isWeekendShift = isWeekendDateISO(inDate) || isWeekendDateISO(log.date);
+                        var pairApproved = isApproved || empStat.pendingOrdinaryIn.approved;
+
+                        if (isWeekendShift) {
+                            if (pairApproved) {
+                                var wkNet = rawMins >= 360 ? Math.max(0, rawMins - MEAL_BREAK_MINUTES) : rawMins;
+                                empStat.overtimeMinutes += wkNet; totalOvertimeMinutes += wkNet;
+                                dStat.overtimeMinutes += wkNet; empStat.overtimePairs++; completedOvertimePairs++;
                             }
+                        } else {
+                            var mealDed = rawMins >= 360 ? schedInfo.mealDeductionMinutes : 0;
+                            var netMins = Math.max(0, rawMins - mealDed);
+                            var effectiveOrd = Math.min(netMins, schedInfo.netShiftMinutes);
+                            empStat.effectiveMinutes += effectiveOrd;
+                            empStat.mealDeductedMinutes += mealDed;
+                            totalEffectiveMinutes += effectiveOrd;
+                            dStat.effectiveMinutes += effectiveOrd;
+                            empStat.ordinaryPairs++;
+                            completedOrdinaryPairs++;
                         }
-                        empStat.openOrdinaryMs = null; empStat.openOrdinaryLog = null;
+                        empStat.pendingOrdinaryIn = null;
                     }
                 } else if (t === 'TIEMPO_EXTRA_INICIO') {
-                    overtimeMarksCount += 1;
-                    if (!isNaN(ts) && empStat.openOvertimeMs === null) { empStat.openOvertimeMs = ts; empStat.openOvertimeLog = log; }
+                    overtimeMarksCount++;
+                    empStat.pendingOvertimeIn = { ts: ts, date: log.date, approved: isApproved };
                 } else if (t === 'TIEMPO_EXTRA_FIN') {
-                    overtimeMarksCount += 1;
-                    if (!isNaN(ts) && empStat.openOvertimeMs !== null && ts > empStat.openOvertimeMs) {
-                        var otMins = (ts - empStat.openOvertimeMs) / 60000;
-                        if (otMins <= 720) {
-                            var otAuthorized = Boolean((empStat.openOvertimeLog && empStat.openOvertimeLog.overtimeApproved) || isApproved);
-                            if (otAuthorized) {
-                                empStat.overtimeMinutes += otMins;
-                                empStat.otPairs += 1;
-                                totalOvertimeMinutes += otMins;
-                                completedOvertimePairs += 1;
-                                if (byDate[dateKey]) byDate[dateKey].overtimeMinutes += otMins;
-                            }
+                    overtimeMarksCount++;
+                    if (empStat.pendingOvertimeIn && !isNaN(empStat.pendingOvertimeIn.ts) && !isNaN(ts) && ts > empStat.pendingOvertimeIn.ts) {
+                        var otRawMins = Math.min((ts - empStat.pendingOvertimeIn.ts) / 60000, 1440);
+                        var otApproved = isApproved || empStat.pendingOvertimeIn.approved;
+                        if (otApproved) {
+                            empStat.overtimeMinutes += otRawMins;
+                            totalOvertimeMinutes += otRawMins;
+                            dStat.overtimeMinutes += otRawMins;
+                            empStat.overtimePairs++;
+                            completedOvertimePairs++;
                         }
-                        empStat.openOvertimeMs = null; empStat.openOvertimeLog = null;
+                        empStat.pendingOvertimeIn = null;
                     }
                 }
             });
 
-            var empList = Object.keys(byEmployee).map(function(k) {
+            var employeeRows = Object.keys(byEmployee).map(function(k) {
                 var item = byEmployee[k];
-                if (item.openOrdinaryMs !== null || item.openOvertimeMs !== null) openShifts += 1;
+                if (item.pendingOrdinaryIn !== null) openShifts++;
+                if (item.pendingOvertimeIn !== null) openShifts++;
+                item.totalCombinedMinutes = item.effectiveMinutes + item.overtimeMinutes;
                 return item;
-            }).sort(function(a, b) {
-                return (b.effectiveMinutes + b.overtimeMinutes) - (a.effectiveMinutes + a.overtimeMinutes);
-            });
+            }).sort(function(a, b) { return b.totalCombinedMinutes - a.totalCombinedMinutes; });
 
-            var dateList = Object.keys(byDate).map(function(dKey) { return byDate[dKey]; }).sort(function(a, b) {
-                return b.date.localeCompare(a.date);
-            });
+            var dailyRows = Object.keys(byDate).map(function(d) { return byDate[d]; })
+                .sort(function(a, b) { return b.date.localeCompare(a.date); });
 
             return {
                 totalEffectiveMinutes: totalEffectiveMinutes,
                 totalOvertimeMinutes: totalOvertimeMinutes,
-                avgMinutes: completedOrdinaryPairs > 0 ? (totalEffectiveMinutes / completedOrdinaryPairs) : 0,
+                avgMinutesPerShift: completedOrdinaryPairs > 0 ? (totalEffectiveMinutes / completedOrdinaryPairs) : 0,
                 completedOrdinaryPairs: completedOrdinaryPairs,
                 completedOvertimePairs: completedOvertimePairs,
                 openShifts: openShifts,
-                movementsCount: chronological.length,
                 ordinaryMarksCount: ordinaryMarksCount,
                 overtimeMarksCount: overtimeMarksCount,
-                activeEmployeesCount: empList.length,
-                employees: empList,
-                daily: dateList
+                activeEmployeesCount: employeeRows.length,
+                employeeRows: employeeRows,
+                dailyRows: dailyRows
             };
         }
 
-        function getFilteredLogs(customFrom, customTo, customEmpId) {
-            var fromDate = customFrom !== undefined ? customFrom : ((document.getElementById('filter-date-from') || {}).value || '');
-            var toDate = customTo !== undefined ? customTo : ((document.getElementById('filter-date-to') || {}).value || '');
-            var empId = customEmpId !== undefined ? customEmpId : ((document.getElementById('filter-employee-select') || {}).value || '');
+        function getFilteredLogsForReport() {
+            var fromEl = document.getElementById('filter-date-from');
+            var toEl = document.getElementById('filter-date-to');
+            var empEl = document.getElementById('filter-employee-select');
+            var dateFrom = fromEl ? fromEl.value : '';
+            var dateTo = toEl ? toEl.value : '';
+            var empFilter = empEl ? empEl.value : '';
+            var selectedEmp = empFilter ? state.employees.find(function(e) { return e.id === empFilter; }) : null;
+            var selectedCurp = selectedEmp ? String(selectedEmp.curp || '').toUpperCase() : '';
 
-            var targetEmp = empId ? ((state.employees || []).find(function(e) { return e.id === empId; }) || null) : null;
-            var targetCurp = targetEmp ? String(targetEmp.curp || '').trim().toUpperCase() : '';
-
-            return state.logs.filter(function(log) {
-                if (fromDate && log.date < fromDate) return false;
-                if (toDate && log.date > toDate) return false;
-                if (empId) {
-                    var matchesId = log.employeeId === empId;
-                    var matchesCurp = Boolean(targetCurp && log.curp && String(log.curp).trim().toUpperCase() === targetCurp);
-                    if (!matchesId && !matchesCurp) return false;
-                }
-                return true;
-            });
+            return {
+                dateFrom: dateFrom,
+                dateTo: dateTo,
+                empFilter: empFilter,
+                hasActiveFilter: Boolean(dateFrom || dateTo || empFilter),
+                filtered: state.logs.filter(function(log) {
+                    if (dateFrom && log.date < dateFrom) return false;
+                    if (dateTo && log.date > dateTo) return false;
+                    if (empFilter) {
+                        var matchesId = log.employeeId === empFilter;
+                        var matchesCurp = selectedCurp && String(log.curp || '').toUpperCase() === selectedCurp;
+                        if (!matchesId && !matchesCurp) return false;
+                    }
+                    return true;
+                })
+            };
         }
 
         function clearReportFilters() {
@@ -3673,191 +4059,157 @@ notify pgrst, 'reload schema';</pre>
         }
 
         function renderReportsDashboardAndTable() {
-            var fromDate = (document.getElementById('filter-date-from') || {}).value || '';
-            var toDate = (document.getElementById('filter-date-to') || {}).value || '';
-            var empId = (document.getElementById('filter-employee-select') || {}).value || '';
-            var hasActiveFilter = Boolean(fromDate || toDate || empId);
-
-            var filtered = getFilteredLogs();
+            var res = getFilteredLogsForReport();
+            var filtered = res.filtered;
             var metrics = computeAccumulatedMetrics(filtered);
 
+            var incCounts = { RETARDO_JUSTIFICADO: 0, VACACIONES: 0, INCAPACIDAD: 0, PERMISO_CON_GOCE: 0, PERMISO_SIN_GOCE: 0, FALTA: 0 };
+            (state.incidents || []).forEach(function(inc) {
+                if (res.dateFrom && inc.date < res.dateFrom) return;
+                if (res.dateTo && inc.date > res.dateTo) return;
+                if (res.empFilter && inc.employeeId !== res.empFilter) return;
+                if (incCounts.hasOwnProperty(inc.category)) incCounts[inc.category]++;
+            });
+            document.getElementById('dash-inc-retardo').textContent = String(incCounts.RETARDO_JUSTIFICADO);
+            document.getElementById('dash-inc-vacaciones').textContent = String(incCounts.VACACIONES);
+            document.getElementById('dash-inc-incapacidad').textContent = String(incCounts.INCAPACIDAD);
+            document.getElementById('dash-inc-permiso-con').textContent = String(incCounts.PERMISO_CON_GOCE);
+            document.getElementById('dash-inc-permiso-sin').textContent = String(incCounts.PERMISO_SIN_GOCE);
+            document.getElementById('dash-inc-falta').textContent = String(incCounts.FALTA);
+
             document.getElementById('dash-total-time').textContent = formatDurationMinutes(metrics.totalEffectiveMinutes);
-            document.getElementById('dash-total-time-sub').textContent = metrics.completedOrdinaryPairs + (metrics.completedOrdinaryPairs === 1 ? ' jornada (descontando 1h alimentos)' : ' jornadas (descontando 1h alimentos)');
+            document.getElementById('dash-total-time-sub').textContent = metrics.completedOrdinaryPairs + (metrics.completedOrdinaryPairs === 1 ? ' jornada (1h comida desc.)' : ' jornadas (1h comida desc.)');
             document.getElementById('dash-overtime-time').textContent = formatDurationMinutes(metrics.totalOvertimeMinutes);
             document.getElementById('dash-overtime-sub').textContent = metrics.completedOvertimePairs + (metrics.completedOvertimePairs === 1 ? ' bloque extra autorizado' : ' bloques extra autorizados');
-            document.getElementById('dash-avg-time').textContent = formatDurationMinutes(metrics.avgMinutes);
-            document.getElementById('dash-range-label').textContent = (fromDate && toDate) ? ('Rango: ' + fromDate + ' a ' + toDate) : (fromDate ? 'Desde: ' + fromDate : (toDate ? 'Hasta: ' + toDate : 'Todo el historial registrado'));
-            document.getElementById('dash-movements-count').textContent = String(metrics.movementsCount);
-            document.getElementById('dash-in-out-breakdown').textContent = metrics.ordinaryMarksCount + ' Ordinarios · ' + metrics.overtimeMarksCount + ' Tiempo Extra';
+            document.getElementById('dash-avg-time').textContent = formatDurationMinutes(metrics.avgMinutesPerShift);
+            document.getElementById('dash-movements-count').textContent = String(filtered.length);
+            document.getElementById('dash-in-out-breakdown').textContent = metrics.ordinaryMarksCount + ' Horas Base · ' + metrics.overtimeMarksCount + ' Tiempo Extra';
             document.getElementById('dash-active-emps').textContent = String(metrics.activeEmployeesCount);
-            document.getElementById('dash-open-shifts').textContent = metrics.openShifts + (metrics.openShifts === 1 ? ' turno abierto' : ' turnos abiertos');
+            document.getElementById('dash-open-shifts').textContent = metrics.openShifts + (metrics.openShifts === 1 ? ' turno sin salida' : ' turnos sin salida');
+            document.getElementById('dash-emp-rows-badge').textContent = String(metrics.employeeRows.length);
+            document.getElementById('dash-days-badge').textContent = metrics.dailyRows.length + (metrics.dailyRows.length === 1 ? ' día' : ' días');
 
-            // Incidencias / Alertas clasificadas dentro del rango
-            var filteredInc = (state.incidents || []).filter(function(inc) {
-                if (fromDate && inc.date < fromDate) return false;
-                if (toDate && inc.date > toDate) return false;
-                if (empId && inc.employeeId !== empId) return false;
-                return true;
-            });
-            var countCat = function(k) { return filteredInc.filter(function(x) { return x.category === k; }).length; };
-            document.getElementById('dash-inc-retardo').textContent = String(countCat('RETARDO_JUSTIFICADO'));
-            document.getElementById('dash-inc-vacaciones').textContent = String(countCat('VACACIONES'));
-            document.getElementById('dash-inc-permiso-con').textContent = String(countCat('PERMISO_CON_GOCE'));
-            document.getElementById('dash-inc-permiso-sin').textContent = String(countCat('PERMISO_SIN_GOCE'));
-            document.getElementById('dash-inc-falta').textContent = String(countCat('FALTA'));
-
-            document.getElementById('dash-emp-rows-badge').textContent = metrics.employees.length + ' colaboradores';
             var empContainer = document.getElementById('dash-employee-breakdown');
-            if (metrics.employees.length === 0) {
-                empContainer.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">No hay registros en el rango seleccionado.</p>';
+            if (metrics.employeeRows.length === 0) {
+                empContainer.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">Sin registros en el rango seleccionado.</p>';
             } else {
-                var maxMins = Math.max.apply(null, metrics.employees.map(function(e) { return e.effectiveMinutes + e.overtimeMinutes; }).concat([1]));
-                empContainer.innerHTML = metrics.employees.map(function(item) {
-                    var totalEmpMins = item.effectiveMinutes + item.overtimeMinutes;
-                    var pct = Math.min(100, Math.round((totalEmpMins / maxMins) * 100));
-                    return '<div class="border border-slate-100 rounded-xl p-3 bg-slate-50/60 space-y-1.5">' +
-                        '<div class="flex items-center justify-between gap-2">' +
-                            '<div class="min-w-0">' +
-                                '<p class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + escapeHTML(item.name) + ' <span class="text-[11px] font-mono font-normal text-slate-500">(' + escapeHTML(item.scheduleLabel) + ')</span></p>' +
-                                '<p class="text-[11px] font-mono text-slate-500">Jornada neta: <strong class="text-slate-800">' + formatDurationMinutes(item.effectiveMinutes) + '</strong> (' + item.pairs + ' días) · ' +
-                                    '<span class="text-rose-700 font-semibold">Extra autorizado: ' + formatDurationMinutes(item.overtimeMinutes) + '</span>' +
-                                '</p>' +
+                var maxMins = Math.max.apply(null, metrics.employeeRows.map(function(r) { return r.totalCombinedMinutes; }).concat([60]));
+                empContainer.innerHTML = metrics.employeeRows.map(function(row) {
+                    var pctEff = Math.min(100, Math.round((row.effectiveMinutes / maxMins) * 100));
+                    var pctOt = Math.min(100 - pctEff, Math.round((row.overtimeMinutes / maxMins) * 100));
+                    return '<div class="space-y-1.5">' +
+                        '<div class="flex items-center justify-between gap-2 text-xs">' +
+                            '<div class="min-w-0 truncate">' +
+                                '<span class="font-bold text-slate-800">' + escapeHTML(row.name) + '</span> ' +
+                                '<span class="font-mono text-[10px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">' + escapeHTML(row.shiftLabel) + '</span>' +
                             '</div>' +
-                            '<span class="text-xs sm:text-sm font-mono font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg shrink-0">' +
-                                formatDurationMinutes(totalEmpMins) +
-                            '</span>' +
+                            '<div class="font-mono text-[11px] shrink-0 text-right">' +
+                                '<span class="font-bold text-indigo-700">' + formatDurationMinutes(row.effectiveMinutes) + '</span>' +
+                                (row.overtimeMinutes > 0 ? ' <span class="font-bold text-rose-700">+ ' + formatDurationMinutes(row.overtimeMinutes) + ' ext</span>' : '') +
+                            '</div>' +
                         '</div>' +
-                        '<div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">' +
-                            '<div class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: ' + pct + '%"></div>' +
+                        '<div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">' +
+                            '<div class="h-full bg-indigo-600" style="width:' + pctEff + '%;"></div>' +
+                            '<div class="h-full bg-rose-500" style="width:' + pctOt + '%;"></div>' +
                         '</div>' +
                     '</div>';
                 }).join('');
             }
 
-            document.getElementById('dash-days-badge').textContent = metrics.daily.length + (metrics.daily.length === 1 ? ' día' : ' días');
             var dailyTbody = document.getElementById('dash-daily-tbody');
-            dailyTbody.innerHTML = metrics.daily.length === 0
-                ? '<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros en el rango.</td></tr>'
-                : metrics.daily.map(function(dItem) {
-                    var totalDay = dItem.effectiveMinutes + dItem.overtimeMinutes;
+            if (metrics.dailyRows.length === 0) {
+                dailyTbody.innerHTML = '<tr><td colspan="3" class="py-6 text-center text-slate-400">Sin registros en el rango.</td></tr>';
+            } else {
+                dailyTbody.innerHTML = metrics.dailyRows.map(function(d) {
                     return '<tr class="hover:bg-slate-50">' +
-                        '<td class="py-2 px-3 font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(dItem.date) + '</td>' +
-                        '<td class="py-2 px-3 font-mono text-xs text-slate-600">' + dItem.movements + '</td>' +
-                        '<td class="py-2 px-3 font-mono text-xs font-bold text-right text-emerald-700 whitespace-nowrap">' + formatDurationMinutes(totalDay) + '</td>' +
+                        '<td class="py-2 px-3 font-mono font-semibold text-slate-800 whitespace-nowrap">' + escapeHTML(d.date) + '</td>' +
+                        '<td class="py-2 px-3 font-mono text-[11px] text-slate-600">' + d.totalMarks + '</td>' +
+                        '<td class="py-2 px-3 text-right font-mono font-bold text-indigo-700 whitespace-nowrap">' + formatDurationMinutes(d.effectiveMinutes) + (d.overtimeMinutes > 0 ? ' <span class="text-rose-700">+' + formatDurationMinutes(d.overtimeMinutes) + '</span>' : '') + '</td>' +
                     '</tr>';
                 }).join('');
-
-            // Solo mostrar la tabla si hay filtros de segmentación activos
-            var tableWrapper = document.getElementById('dash-filtered-records-wrapper');
-            if (tableWrapper) {
-                tableWrapper.classList.toggle('hidden', !hasActiveFilter);
             }
-            if (hasActiveFilter) {
-                var cBadge = document.getElementById('dash-filtered-count-badge');
-                if (cBadge) cBadge.textContent = filtered.length + ' registros';
-                renderReportsTable(filtered);
-            }
-        }
 
-        function renderReportsTable(preFilteredLogs) {
+            // TABLA DE REGISTROS SOLO SE MUESTRA SI HAY FILTROS APLICADOS
+            var wrapper = document.getElementById('dash-filtered-records-wrapper');
+            var countBadge = document.getElementById('dash-filtered-count-badge');
             var tbody = document.getElementById('admin-reports-tbody');
-            if (!tbody) return;
-            var filtered = Array.isArray(preFilteredLogs) ? preFilteredLogs : getFilteredLogs();
+            if (wrapper) wrapper.classList.toggle('hidden', !res.hasActiveFilter);
+            if (!res.hasActiveFilter || !tbody) return;
+
+            if (countBadge) countBadge.textContent = filtered.length + ' registros';
             if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">No se encontraron registros que coincidan con los filtros seleccionados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">No se encontraron registros con los filtros actuales.</td></tr>';
                 return;
             }
             tbody.innerHTML = filtered.map(function(log) {
                 var t = String(log.type || '').toUpperCase();
-                var isOtType = isOvertimeRecordType(t);
-                var isApproved = Boolean(log.overtimeApproved || log.weekendOvertime);
-                var badgeClass = t === 'ENTRADA' ? 'bg-emerald-100 text-emerald-800' : (t === 'SALIDA' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
-                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
                 var schedInfo = getEmployeeScheduleInfo(log);
-                var statusHtml = isOtType
-                    ? (isApproved ? '<span class="text-[11px] font-bold text-emerald-700">Autorizado</span>' : '<span class="text-[11px] font-bold text-amber-700">Pendiente</span>')
-                    : '<span class="text-[11px] text-slate-400">Ordinario</span>';
+                var mapsHref = log.mapsUrl || ('https://www.google.com/maps?q=' + log.lat + ',' + log.lng);
+                var isOt = isOvertimeRecordType(t) || isWeekendDateISO(log.date);
+                var extraLabel = isOt
+                    ? (log.overtimeApproved ? '<span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Autorizado</span>' : '<span class="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Pendiente</span>')
+                    : '<span class="text-xs text-slate-400">—</span>';
 
                 return '<tr class="hover:bg-slate-50/80">' +
                     '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.date) + '</td>' +
                     '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap">' + escapeHTML(log.time) + '</td>' +
-                    '<td class="py-3 px-3.5 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-xs font-bold ' + badgeClass + '">' + escapeHTML(getMovementLabel(t)) + '</span></td>' +
+                    '<td class="py-3 px-3.5 font-semibold text-xs">' + escapeHTML(getMovementLabel(t)) + '</td>' +
                     '<td class="py-3 px-3.5 font-semibold text-slate-900">' + escapeHTML(log.employeeName) + '</td>' +
-                    '<td class="py-3 px-3.5 font-mono text-xs text-indigo-700 whitespace-nowrap">' + escapeHTML(schedInfo.label) + '</td>' +
-                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.curp) + '</td>' +
-                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-600">' + escapeHTML(log.nss) + '</td>' +
-                    '<td class="py-3 px-3.5 font-mono text-xs whitespace-nowrap"><a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline">' + escapeHTML(String(log.lat)) + ', ' + escapeHTML(String(log.lng)) + '</a></td>' +
-                    '<td class="py-3 px-3.5 text-center whitespace-nowrap">' + statusHtml + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-[11px] text-indigo-700 whitespace-nowrap">' + escapeHTML(schedInfo.label) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-700">' + escapeHTML(log.curp) + '</td>' +
+                    '<td class="py-3 px-3.5 font-mono text-xs text-slate-700">' + escapeHTML(log.nss) + '</td>' +
+                    '<td class="py-3 px-3.5 text-xs"><a href="' + escapeHTML(mapsHref) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">Maps</a></td>' +
+                    '<td class="py-3 px-3.5 text-center whitespace-nowrap">' + extraLabel + '</td>' +
                 '</tr>';
             }).join('');
         }
 
         function openCsvRangeModal() {
+            if (!state.currentAdmin) return;
             var modal = document.getElementById('csv-range-modal');
-            var sortedDates = (state.logs || []).map(function(l) { return l.date; }).filter(Boolean).sort();
-            document.getElementById('csv-export-date-from').value = document.getElementById('filter-date-from').value || sortedDates[0] || getTodayISO();
-            document.getElementById('csv-export-date-to').value = document.getElementById('filter-date-to').value || sortedDates[sortedDates.length - 1] || getTodayISO();
             var empSelect = document.getElementById('csv-export-employee');
+            var today = getTodayISO();
+            document.getElementById('csv-export-date-from').value = document.getElementById('filter-date-from').value || today;
+            document.getElementById('csv-export-date-to').value = document.getElementById('filter-date-to').value || today;
             empSelect.innerHTML = '<option value="">Todos los colaboradores</option>';
             state.employees.forEach(function(emp) {
-                var opt = document.createElement('option');
-                opt.value = emp.id;
-                opt.textContent = emp.name + ' (' + emp.curp + ')';
-                empSelect.appendChild(opt);
+                var opt = document.createElement('option'); opt.value = emp.id; opt.textContent = emp.name; empSelect.appendChild(opt);
             });
-            document.getElementById('csv-range-error').classList.add('hidden');
-            modal.classList.remove('hidden');
-            modal.style.display = 'flex';
+            empSelect.value = document.getElementById('filter-employee-select').value || '';
+            modal.classList.remove('hidden'); modal.style.display = 'flex';
         }
-
         function closeCsvRangeModal() {
             var modal = document.getElementById('csv-range-modal');
-            modal.classList.add('hidden');
-            modal.style.display = 'none';
+            if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
         }
-
         function handleConfirmCsvRangeExport(e) {
             e.preventDefault();
-            var fromDate = document.getElementById('csv-export-date-from').value;
-            var toDate = document.getElementById('csv-export-date-to').value;
-            var empId = document.getElementById('csv-export-employee').value;
-            if (!fromDate || !toDate || fromDate > toDate) {
-                document.getElementById('csv-range-error').textContent = 'Verifica el rango de fechas.';
-                document.getElementById('csv-range-error').classList.remove('hidden');
-                return;
-            }
-            var filtered = getFilteredLogs(fromDate, toDate, empId);
-            if (filtered.length === 0) {
-                document.getElementById('csv-range-error').textContent = 'No hay registros en ese rango.';
-                document.getElementById('csv-range-error').classList.remove('hidden');
-                return;
-            }
-            var metrics = computeAccumulatedMetrics(filtered);
-            var headers = ['Fecha', 'Hora', 'Tipo Movimiento', 'Colaborador', 'Horario Asignado', 'CURP', 'NSS', 'Latitud', 'Longitud', 'Tiempo Extra Autorizado'];
-            var csvRows = [headers.join(',')];
-            filtered.forEach(function(log) {
-                var schedInfo = getEmployeeScheduleInfo(log);
-                var otStr = (log.overtimeApproved || log.weekendOvertime) ? 'SI' : 'NO';
-                csvRows.push([log.date, log.time, getMovementLabel(log.type), log.employeeName, schedInfo.label, log.curp, log.nss, log.lat, log.lng, otStr].map(function(v) {
-                    return '"' + String(v || '').replace(/"/g, '""') + '"';
-                }).join(','));
+            var dateFrom = document.getElementById('csv-export-date-from').value;
+            var dateTo = document.getElementById('csv-export-date-to').value;
+            var empFilter = document.getElementById('csv-export-employee').value;
+            if (!dateFrom || !dateTo || dateFrom > dateTo) return;
+            var selectedEmp = empFilter ? state.employees.find(function(x) { return x.id === empFilter; }) : null;
+            var selectedCurp = selectedEmp ? String(selectedEmp.curp || '').toUpperCase() : '';
+            var rows = state.logs.filter(function(log) {
+                if (log.date < dateFrom || log.date > dateTo) return false;
+                if (empFilter && log.employeeId !== empFilter && String(log.curp || '').toUpperCase() !== selectedCurp) return false;
+                return true;
             });
-            csvRows.push('');
-            csvRows.push('"RESUMEN ACUMULADO DEL RANGO"');
-            csvRows.push('"Tiempo Efectivo Neto (descontando 1h alimentos)","' + formatDurationMinutes(metrics.totalEffectiveMinutes) + '"');
-            csvRows.push('"Tiempo Extra Autorizado","' + formatDurationMinutes(metrics.totalOvertimeMinutes) + '"');
-
-            var blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = 'sikat_asistencia_' + fromDate + '_a_' + toDate + '.csv';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            if (rows.length === 0) { showToast('Sin registros en ese rango.', 'info'); return; }
+            var csv = 'Fecha,Hora,Movimiento,Colaborador,Horario,CURP,NSS,Tiempo Extra Autorizado,Google Maps\r\n';
+            rows.forEach(function(r) {
+                var s = getEmployeeScheduleInfo(r);
+                csv += [r.date, r.time, getMovementLabel(r.type), r.employeeName, s.label, r.curp, r.nss, r.overtimeApproved ? 'SI' : 'NO', r.mapsUrl || ''].map(function(v) {
+                    return '"' + String(v || '').replace(/"/g, '""') + '"';
+                }).join(',') + '\r\n';
+            });
+            var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            var link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'ML_asistencia_' + dateFrom + '_a_' + dateTo + '.csv';
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
             closeCsvRangeModal();
-            showToast('CSV exportado (' + filtered.length + ' registros).', 'success');
+            showToast('CSV descargado correctamente.', 'success');
         }
 
         function handleAddAdminUser(e) {
@@ -3867,159 +4219,136 @@ notify pgrst, 'reload schema';</pre>
             var password = document.getElementById('adm-input-password').value;
             if (!fullName || !username || password.length < 6) return;
             if (username.toLowerCase() === 'root') {
-                showToast('El usuario "root" está reservado exclusivamente para Ver DB.', 'error');
+                showToast('El usuario "root" es exclusivo para acceso SQL y no puede darse de alta aquí.', 'error');
                 return;
             }
+            if (state.admins.some(function(a) { return a.username.toLowerCase() === username.toLowerCase(); })) {
+                showToast('Ese usuario ya existe.', 'error'); return;
+            }
             var newAdmin = { id: 'ADM-' + Date.now(), fullName: fullName, username: username, password: password, role: 'Administrador', createdAt: getTodayISO() };
-            state.admins.push(newAdmin);
-            saveAdmins();
-            renderAdminUsersTable();
+            state.admins.push(newAdmin); saveAdmins(); renderAdminUsersTable();
             document.getElementById('form-add-admin').reset();
-            showToast('Administrador "' + username + '" agregado.', 'success');
+            showToast('Usuario administrador agregado.', 'success');
         }
-
+        function deleteAdminUser(admId) {
+            if (state.admins.length <= 1) { showToast('Debe existir al menos un administrador.', 'error'); return; }
+            state.admins = state.admins.filter(function(a) { return a.id !== admId; });
+            saveAdmins(); renderAdminUsersTable();
+        }
         function renderAdminUsersTable() {
             var tbody = document.getElementById('admin-users-tbody');
             if (!tbody) return;
             tbody.innerHTML = state.admins.map(function(adm) {
-                return '<tr><td class="py-3 px-4 font-semibold">' + escapeHTML(adm.fullName) + '</td><td class="py-3 px-4 font-mono">' + escapeHTML(adm.username) + '</td><td class="py-3 px-4 font-mono text-xs">' + escapeHTML(adm.createdAt || '') + '</td><td class="py-3 px-4 text-right">' +
-                    (state.admins.length > 1 ? '<button type="button" onclick="deleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700">Eliminar</button>' : '<span class="text-xs text-slate-400">Protegido</span>') +
-                '</td></tr>';
+                return '<tr class="hover:bg-slate-50/80"><td class="py-3 px-4 font-semibold text-slate-900">' + escapeHTML(adm.fullName) + '</td><td class="py-3 px-4 font-mono text-xs text-indigo-700 font-bold">' + escapeHTML(adm.username) + '</td><td class="py-3 px-4 text-xs text-slate-500 font-mono">' + escapeHTML(adm.createdAt || '--') + '</td><td class="py-3 px-4 text-right"><button type="button" onclick="deleteAdminUser(\'' + escapeHTML(adm.id) + '\')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700">Eliminar</button></td></tr>';
             }).join('');
         }
 
-        function deleteAdminUser(admId) {
-            if (state.admins.length <= 1) return;
-            state.admins = state.admins.filter(function(a) { return a.id !== admId; });
-            saveAdmins();
-            renderAdminUsersTable();
+        function supabaseRequest(endpoint, method, body, extraHeaders) {
+            var url = normalizeSupabaseUrl(state.supabaseUrl) + '/rest/v1/' + endpoint;
+            var headers = Object.assign({ 'apikey': state.supabaseKey, 'Authorization': 'Bearer ' + state.supabaseKey, 'Content-Type': 'application/json' }, extraHeaders || {});
+            var opts = { method: method || 'GET', headers: headers };
+            if (body !== undefined && body !== null) opts.body = JSON.stringify(body);
+            return fetch(url, opts).then(function(res) {
+                if (!res.ok) return res.text().then(function(t) { throw new Error('HTTP ' + res.status + ': ' + t); });
+                var ct = res.headers.get('content-type') || '';
+                return (res.status === 204 || ct.indexOf('application/json') === -1) ? null : res.json();
+            });
         }
-
         function renderSupabaseConfigUI() {
-            var urlInput = document.getElementById('supabase-url-input');
-            var keyInput = document.getElementById('supabase-key-input');
+            var urlEl = document.getElementById('supabase-url-input');
+            var keyEl = document.getElementById('supabase-key-input');
+            if (urlEl) urlEl.value = state.supabaseUrl || '';
+            if (keyEl) keyEl.value = state.supabaseKey || '';
             var badge = document.getElementById('cloud-sync-status-badge');
             var mini = document.getElementById('cloud-mini-indicator');
-            if (urlInput) urlInput.value = state.supabaseUrl || '';
-            if (keyInput) keyInput.value = state.supabaseKey || '';
             if (isSupabaseConfigured()) {
-                if (badge) { badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800'; badge.textContent = '● Conectado a Nube'; }
-                if (mini) { mini.className = 'text-xs font-semibold text-emerald-600'; mini.textContent = '● Nube sincronizada'; }
+                if (badge) { badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800'; badge.textContent = '● Conectado a Supabase'; }
+                if (mini) { mini.className = 'text-xs font-semibold text-emerald-600'; mini.textContent = '☁ Nube conectada'; }
             } else {
                 if (badge) { badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-slate-200 text-slate-700'; badge.textContent = '● Modo Local'; }
                 if (mini) { mini.className = 'text-xs font-medium text-slate-400'; mini.textContent = 'Modo local'; }
             }
         }
-
-        function supabaseRequest(endpoint, method, bodyObj, extraHeaders) {
-            var baseUrl = normalizeSupabaseUrl(state.supabaseUrl);
-            var headers = Object.assign({ 'apikey': state.supabaseKey, 'Authorization': 'Bearer ' + state.supabaseKey, 'Content-Type': 'application/json' }, extraHeaders || {});
-            var opts = { method: method || 'GET', headers: headers };
-            if (bodyObj !== undefined) opts.body = JSON.stringify(bodyObj);
-            return fetch(baseUrl + '/rest/v1/' + endpoint, opts).then(function(res) {
-                if (!res.ok) return res.text().then(function(txt) { throw new Error('HTTP ' + res.status + ': ' + txt); });
-                return res.text().then(function(txt) { return txt ? JSON.parse(txt) : null; });
-            });
-        }
-
         function saveSupabaseConfig() {
-            var url = normalizeSupabaseUrl(document.getElementById('supabase-url-input').value);
-            var key = document.getElementById('supabase-key-input').value.trim();
-            if (!url || !key) { showToast('Ingresa URL y Anon Key.', 'error'); return; }
-            state.supabaseUrl = url; state.supabaseKey = key;
-            localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, url);
-            localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, key);
-            renderSupabaseConfigUI();
-            syncWithSupabase(true);
+            state.supabaseUrl = normalizeSupabaseUrl(document.getElementById('supabase-url-input').value);
+            state.supabaseKey = document.getElementById('supabase-key-input').value.trim();
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_URL, state.supabaseUrl);
+            localStorage.setItem(STORAGE_KEYS.SUPABASE_KEY, state.supabaseKey);
+            renderSupabaseConfigUI(); syncWithSupabase(true);
         }
-
         function clearSupabaseConfig() {
             state.supabaseUrl = ''; state.supabaseKey = '';
-            localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL);
-            localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
-            renderSupabaseConfigUI();
+            localStorage.removeItem(STORAGE_KEYS.SUPABASE_URL); localStorage.removeItem(STORAGE_KEYS.SUPABASE_KEY);
+            renderSupabaseConfigUI(); showToast('Usando solo almacenamiento local.', 'info');
         }
-
-        function syncWithSupabase(showFeedback) {
+        function syncWithSupabase(showNotif) {
             if (!isSupabaseConfigured()) return;
             Promise.all([
-                supabaseRequest('colaboradores?select=*', 'GET'),
-                supabaseRequest('registros_asistencia?select=*&order=id.desc', 'GET')
+                supabaseRequest('colaboradores?select=*&order=created_at.desc', 'GET'),
+                supabaseRequest('registros_asistencia?select=*&order=date.desc,time.desc', 'GET')
             ]).then(function(results) {
-                var cloudEmps = results[0];
-                var cloudLogs = results[1];
-                if (Array.isArray(cloudEmps) && cloudEmps.length > 0) {
-                    state.employees = cloudEmps.map(function(row) {
+                if (Array.isArray(results[0]) && results[0].length > 0) {
+                    state.employees = results[0].map(function(r) {
                         return {
-                            id: row.id, name: row.name, curp: row.curp, phone: row.phone, nss: row.nss,
-                            shiftStart: normalizeShiftTime(row.shift_start, '08:00'),
-                            shiftEnd: normalizeShiftTime(row.shift_end, '17:00'),
-                            accessCode: row.access_code || generateRandomAccessCode(),
-                            active: Boolean(row.active), createdAt: row.created_at || ''
+                            id: r.id, name: r.name, curp: r.curp, phone: r.phone || '', nss: r.nss,
+                            shiftStart: normalizeShiftTime(r.shift_start, '08:00'),
+                            shiftEnd: normalizeShiftTime(r.shift_end, '17:00'),
+                            accessCode: r.access_code || generateRandomAccessCode(),
+                            active: r.active !== false, createdAt: r.created_at || getTodayISO()
                         };
                     });
-                    saveEmployees();
+                    saveEmployees(); populateEmployeeDropdowns();
+                    if (state.currentAdmin) renderAdminEmployeesTable();
                 }
-                if (Array.isArray(cloudLogs) && cloudLogs.length > 0) {
-                    state.logs = cloudLogs.map(function(row) {
-                        var approved = Boolean(row.overtime_approved || row.weekend_overtime);
+                if (Array.isArray(results[1])) {
+                    state.logs = results[1].map(function(r) {
+                        var approved = Boolean(r.overtime_approved || r.weekend_overtime);
                         return {
-                            id: row.id, date: row.date, time: row.time, type: row.type,
-                            employeeId: row.employee_id, employeeName: row.employee_name,
-                            curp: row.curp, nss: row.nss, phone: row.phone || '',
-                            lat: row.lat, lng: row.lng, accuracy: row.accuracy || 0,
-                            mapsUrl: row.maps_url || ('https://www.google.com/maps?q=' + row.lat + ',' + row.lng),
+                            id: r.id, date: r.date, time: r.time, type: r.type,
+                            employeeId: r.employee_id, employeeName: r.employee_name,
+                            curp: r.curp, nss: r.nss, phone: r.phone || '',
+                            lat: r.lat, lng: r.lng, accuracy: r.accuracy, mapsUrl: r.maps_url,
                             overtimeApproved: approved, weekendOvertime: approved
                         };
                     });
-                    saveLogs();
+                    saveLogs(); renderRecentLogs();
+                    if (state.currentAdmin) { renderReportsDashboardAndTable(); renderOvertimeAuthTable(); renderAlertsTab(); renderDashboardMap(); }
                 }
-                populateEmployeeDropdowns();
-                renderRecentLogs();
-                if (state.currentAdmin) {
-                    renderAdminEmployeesTable();
-                    renderReportsDashboardAndTable();
-                    renderOvertimeAuthTable();
-                }
-                if (showFeedback) showToast('Sincronizado con la nube.', 'success');
+                if (showNotif) showToast('Sincronizado con Supabase.', 'success');
             }).catch(function(err) {
-                if (showFeedback) showToast('Error al sincronizar: ' + err.message, 'error');
+                if (showNotif) showToast('No se pudo sincronizar: ' + err.message, 'error');
             });
         }
 
         function openConfirmModal(title, message, onConfirm) {
+            state.pendingConfirmCallback = onConfirm;
             document.getElementById('confirm-modal-title').textContent = title;
             document.getElementById('confirm-modal-message').textContent = message;
-            state.pendingConfirmCallback = onConfirm;
-            var modal = document.getElementById('confirm-modal');
-            modal.classList.remove('hidden');
-            modal.style.display = 'flex';
+            document.getElementById('confirm-modal-accept').onclick = function() {
+                var cb = state.pendingConfirmCallback; closeConfirmModal();
+                if (typeof cb === 'function') cb();
+            };
+            var m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden'); m.style.display = 'flex';
         }
         function closeConfirmModal() {
-            var modal = document.getElementById('confirm-modal');
-            modal.classList.add('hidden');
-            modal.style.display = 'none';
             state.pendingConfirmCallback = null;
+            var m = document.getElementById('confirm-modal');
+            if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
         }
-        document.getElementById('confirm-modal-accept').addEventListener('click', function() {
-            var cb = state.pendingConfirmCallback;
-            closeConfirmModal();
-            if (typeof cb === 'function') cb();
-        });
-
+        function escapeHTML(str) {
+            return String(str === undefined || str === null ? '' : str)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
         function showToast(message, type) {
             var container = document.getElementById('toast-container');
             if (!container) return;
+            var colors = { success: 'bg-emerald-600 text-white border-emerald-700', error: 'bg-rose-600 text-white border-rose-700', info: 'bg-slate-900 text-white border-slate-800', warning: 'bg-amber-600 text-white border-amber-700' };
             var toast = document.createElement('div');
-            var colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', warning: 'bg-amber-600 text-white', info: 'bg-slate-900 text-white' };
-            toast.className = 'pointer-events-auto rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold shadow-lg animate-fade-in ' + (colors[type] || colors.info);
+            toast.className = 'pointer-events-auto border shadow-lg rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold animate-fade-in ' + (colors[type] || colors.info);
             toast.textContent = message;
             container.appendChild(toast);
-            setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 4000);
-        }
-
-        function escapeHTML(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+            setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 4500);
         }
     </script>
 </body>
