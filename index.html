@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>M&amp;L control de asistencia — V1.2</title>
+    <title>M&amp;L control de asistencia — v1.1.2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous"/>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous"></script>
@@ -53,7 +53,7 @@
                     <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
                         M&amp;L control de asistencia
                     </h1>
-                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.2 (Modelo SQL Normalizado)</p>
+                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.1.2 (Modelo SQL Normalizado)</p>
                 </div>
             </div>
 
@@ -147,11 +147,16 @@
 
             <!-- REGISTRO HORAS BASE Y TIEMPO EXTRA -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-                <div class="border-b border-slate-100 pb-4">
-                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro Horas base</h2>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-                        Selecciona tu nombre e ingresa tu codigo de Whatsapp para elaborar tu registro.
-                    </p>
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Registro Horas base</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Selecciona tu nombre e ingresa tu codigo de Whatsapp para elaborar tu registro.
+                        </p>
+                    </div>
+                    <button type="button" onclick="clearSelectedEmployee()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                        Limpiar selección
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
@@ -172,72 +177,59 @@
                     </div>
                 </div>
 
-                <!-- BLOQUE 1: HORAS NORMALES -->
-                <div class="bg-indigo-50/50 border border-indigo-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-base font-extrabold text-slate-900">Bloque de Horas Normales</h3>
-                            <p class="text-xs text-slate-600 mt-0.5">Llena este campo solo si registrarás <strong>Ingreso</strong> o <strong>Salida</strong> de jornada ordinaria.</p>
+                <div class="bg-white border border-indigo-200/80 rounded-xl p-3.5 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div class="w-full sm:w-64">
+                            <label for="employee-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Código WhatsApp (Horas Normales)</label>
+                            <input type="password" id="employee-code-input" maxlength="4" inputmode="numeric" autocomplete="off" oninput="handleCodeInput('normal')" placeholder="Código de 4 dígitos"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900">
                         </div>
-                        <button type="button" onclick="clearSelectedEmployee()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg bg-white border border-slate-200 cursor-pointer">
-                            Limpiar selección
-                        </button>
-                    </div>
-
-                    <div class="bg-white border border-indigo-200/80 rounded-xl p-3.5 space-y-3">
-                        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                            <div class="w-full sm:w-64">
-                                <label for="employee-code-input" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Código WhatsApp (Horas Normales)</label>
-                                <input type="password" id="employee-code-input" maxlength="4" inputmode="numeric" autocomplete="off" oninput="handleCodeInput('normal')" placeholder="Código de 4 dígitos"
-                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-indigo-300 rounded-xl text-sm font-mono font-bold tracking-widest text-slate-900">
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2.5 sm:pt-5">
-                                <button id="btn-forgot-code" type="button" onclick="toggleForgotCodeBox()" class="inline-flex items-center justify-center px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
-                                    Olvidaste tu código
-                                </button>
-                                <span id="normal-code-status" class="text-xs font-semibold text-amber-800">Selecciona colaborador e ingresa tu código para activar Ingreso/Salida.</span>
-                            </div>
-                        </div>
-
-                        <div id="forgot-code-box" class="hidden bg-slate-50 border border-indigo-200 rounded-xl p-4 space-y-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Confirmación de número telefónico</h4>
-                                <button type="button" onclick="closeForgotCodeBox()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Cerrar</button>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2.5">
-                                <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-3.5 py-2">
-                                    <span class="text-[11px] font-bold uppercase text-slate-500">Primeros 6:</span>
-                                    <span id="forgot-phone-prefix" class="text-sm font-mono font-bold tracking-wider text-slate-800">------</span>
-                                </div>
-                                <div class="flex items-center gap-1.5">
-                                    <label for="forgot-phone-last4" class="text-xs font-semibold text-slate-700">Últimos 4:</label>
-                                    <input type="text" id="forgot-phone-last4" maxlength="4" inputmode="numeric" oninput="handleForgotPhoneLast4Input()" placeholder="0000" class="w-24 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold tracking-widest">
-                                </div>
-                                <button id="btn-resend-code" type="button" disabled onclick="resendEmployeeAccessCode()" class="px-4 py-2 rounded-xl bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold cursor-pointer">
-                                    Reenviar código
-                                </button>
-                            </div>
-                            <p id="forgot-phone-feedback" class="text-xs font-semibold text-slate-500">Escribe los últimos 4 dígitos de tu teléfono registrado.</p>
+                        <div class="flex flex-wrap items-center gap-2.5 sm:pt-5">
+                            <button id="btn-forgot-code" type="button" onclick="toggleForgotCodeBox()" class="inline-flex items-center justify-center px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer">
+                                Olvidaste tu código
+                            </button>
+                            <span id="normal-code-status" class="text-xs font-semibold text-amber-800">Selecciona colaborador e ingresa tu código para activar Ingreso/Salida.</span>
                         </div>
                     </div>
 
-                    <div id="lock-reason-banner" class="bg-white/90 border border-indigo-100 rounded-xl p-3 text-center text-xs sm:text-sm text-slate-600 font-medium">
-                        Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código en este bloque</strong>.
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                        <button id="btn-check-in" type="button" disabled onclick="registerAttendance('ENTRADA')"
-                            class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base cursor-pointer">
-                            Registrar Ingreso
-                        </button>
-                        <button id="btn-check-out" type="button" disabled onclick="registerAttendance('SALIDA')"
-                            class="w-full py-4 px-6 rounded-2xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base cursor-pointer">
-                            Registrar Salida
-                        </button>
+                    <div id="forgot-code-box" class="hidden bg-slate-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">Confirmación de número telefónico</h4>
+                            <button type="button" onclick="closeForgotCodeBox()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">Cerrar</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-3.5 py-2">
+                                <span class="text-[11px] font-bold uppercase text-slate-500">Primeros 6:</span>
+                                <span id="forgot-phone-prefix" class="text-sm font-mono font-bold tracking-wider text-slate-800">------</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <label for="forgot-phone-last4" class="text-xs font-semibold text-slate-700">Últimos 4:</label>
+                                <input type="text" id="forgot-phone-last4" maxlength="4" inputmode="numeric" oninput="handleForgotPhoneLast4Input()" placeholder="0000" class="w-24 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-mono font-bold tracking-widest">
+                            </div>
+                            <button id="btn-resend-code" type="button" disabled onclick="resendEmployeeAccessCode()" class="px-4 py-2 rounded-xl bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold cursor-pointer">
+                                Reenviar código
+                            </button>
+                        </div>
+                        <p id="forgot-phone-feedback" class="text-xs font-semibold text-slate-500">Escribe los últimos 4 dígitos de tu teléfono registrado.</p>
                     </div>
                 </div>
 
-                <!-- BLOQUE 2: TIEMPO EXTRA (SIEMPRE ACTIVO CON GPS + COLABORADOR + CÓDIGO) -->
+                <div id="lock-reason-banner" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-center text-xs sm:text-sm text-slate-600 font-medium">
+                    Para habilitar Ingreso/Salida debes: <strong>1) Tener el GPS activo</strong>, <strong>2) Seleccionar un colaborador</strong> y <strong>3) Ingresar su código</strong>.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <button id="btn-check-in" type="button" disabled onclick="registerAttendance('ENTRADA')"
+                        class="w-full py-4 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base cursor-pointer">
+                        Registrar Ingreso
+                    </button>
+                    <button id="btn-check-out" type="button" disabled onclick="registerAttendance('SALIDA')"
+                        class="w-full py-4 px-6 rounded-2xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-base cursor-pointer">
+                        Registrar Salida
+                    </button>
+                </div>
+
+                <!-- BLOQUE TIEMPO EXTRA -->
                 <div class="bg-rose-50/60 border border-rose-200/90 rounded-2xl p-5 sm:p-6 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
@@ -692,7 +684,7 @@
 
                     <div id="sys-authenticated-content" class="hidden space-y-6">
                         <div class="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5 text-xs">
-                            <span class="font-bold text-indigo-900">Sesión del sistema activa</span>
+                            <span class="font-bold text-indigo-900">Sesión root del sistema activa</span>
                             <button type="button" onclick="lockSystemSection()" class="font-bold text-rose-700 hover:underline cursor-pointer">Bloquear información</button>
                         </div>
 
@@ -780,38 +772,24 @@
         </div>
     </div>
 
-    <!-- MODAL DEFINIR / INICIAR SESIÓN DEL SISTEMA -->
-    <div id="sys-auth-modal" style="display: none; position: fixed; inset: 0; z-index: 15400;" class="hidden fixed inset-0 z-[15400] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 animate-fade-in">
-            <h3 id="sys-auth-title" class="text-lg font-extrabold text-slate-900">Acceso a Administración del Sistema</h3>
-            <p id="sys-auth-desc" class="text-xs text-slate-600 mt-1"></p>
-            <form id="form-sys-auth" onsubmit="handleSysAuthSubmit(event)" class="mt-4 space-y-3">
-                <div>
-                    <label for="sys-auth-username" class="block text-xs font-bold uppercase text-slate-700 mb-1">Usuario *</label>
-                    <input type="text" id="sys-auth-username" required class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono">
-                </div>
-                <div>
-                    <label for="sys-auth-password" class="block text-xs font-bold uppercase text-slate-700 mb-1">Contraseña *</label>
-                    <input type="password" id="sys-auth-password" required minlength="6" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm">
-                </div>
-                <p id="sys-auth-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeSysAuthModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-semibold cursor-pointer">Cancelar</button>
-                    <button type="submit" id="sys-auth-submit-btn" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer">Continuar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- MODAL DEFINIR CONTRASEÑA ROOT (PRIMER INICIO) -->
     <div id="root-setup-modal" style="display: none; position: fixed; inset: 0; z-index: 15500;" class="hidden fixed inset-0 bg-slate-900/75 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 class="text-lg font-extrabold text-slate-900">Definir contraseña del usuario root</h3>
-            <p class="text-xs text-slate-600">Es el primer inicio de sesión. Define la contraseña de <strong>root</strong> (mínimo 6 caracteres).</p>
+            <p class="text-xs text-slate-600">Es la primera vez que se abre esta ventana. Escribe y verifica la contraseña para <strong>root</strong> (mínimo 6 caracteres).</p>
             <form id="form-root-setup" onsubmit="handleRootSetupSubmit(event)" class="space-y-3">
-                <input type="text" id="root-setup-username" value="root" readonly class="w-full px-3 py-2 bg-slate-100 border rounded-xl text-sm font-mono">
-                <input type="password" id="root-setup-password" required minlength="6" placeholder="Nueva contraseña root" class="w-full px-3 py-2 border rounded-xl text-sm">
-                <input type="password" id="root-setup-confirm" required minlength="6" placeholder="Confirmar contraseña" class="w-full px-3 py-2 border rounded-xl text-sm">
+                <div>
+                    <label for="root-setup-username" class="block text-xs font-bold uppercase text-slate-700 mb-1">Usuario</label>
+                    <input type="text" id="root-setup-username" value="root" readonly class="w-full px-3 py-2 bg-slate-100 border rounded-xl text-sm font-mono">
+                </div>
+                <div>
+                    <label for="root-setup-password" class="block text-xs font-bold uppercase text-slate-700 mb-1">Contraseña root</label>
+                    <input type="password" id="root-setup-password" required minlength="6" placeholder="Ingresa la contraseña root" class="w-full px-3 py-2 border rounded-xl text-sm">
+                </div>
+                <div>
+                    <label for="root-setup-confirm" class="block text-xs font-bold uppercase text-slate-700 mb-1">Verificar contraseña root</label>
+                    <input type="password" id="root-setup-confirm" required minlength="6" placeholder="Escribe nuevamente la contraseña" class="w-full px-3 py-2 border rounded-xl text-sm">
+                </div>
                 <p id="root-setup-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="closeRootSetupModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-xs font-semibold cursor-pointer">Cancelar</button>
@@ -829,8 +807,14 @@
                 <button type="button" onclick="closeRootLoginModal()" class="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">Cerrar</button>
             </div>
             <form id="form-root-login" onsubmit="handleRootLoginSubmit(event)" class="space-y-3">
-                <input type="text" id="root-login-username" value="root" readonly class="w-full px-3 py-2 bg-slate-100 border rounded-xl text-sm font-mono">
-                <input type="password" id="root-login-password" required placeholder="Contraseña root" class="w-full px-3 py-2 border rounded-xl text-sm">
+                <div>
+                    <label for="root-login-username" class="block text-xs font-bold uppercase text-slate-700 mb-1">Usuario</label>
+                    <input type="text" id="root-login-username" value="root" readonly class="w-full px-3 py-2 bg-slate-100 border rounded-xl text-sm font-mono">
+                </div>
+                <div>
+                    <label for="root-login-password" class="block text-xs font-bold uppercase text-slate-700 mb-1">Contraseña</label>
+                    <input type="password" id="root-login-password" required placeholder="Contraseña root" class="w-full px-3 py-2 border rounded-xl text-sm">
+                </div>
                 <p id="root-login-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">Contraseña root incorrecta.</p>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <button type="button" onclick="toggleRootResetBox()" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer">
@@ -845,7 +829,7 @@
 
             <div id="root-reset-box" class="hidden border-t border-slate-200 pt-4 space-y-3">
                 <p class="text-xs text-slate-600">
-                    Se enviará un código numérico aleatorio de 6 dígitos a <strong>alfredomercado.kat@gmail.com</strong> para restablecer la contraseña de <strong>root</strong>.
+                    Se enviará un correo a <strong>alfredomercado.kat@gmail.com</strong> con un código de validación de 6 dígitos para restablecer la contraseña de <strong>root</strong>.
                 </p>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="sendRootResetCodeToAdmin()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
@@ -856,6 +840,7 @@
                 <div id="root-reset-confirm-fields" class="hidden space-y-2.5">
                     <input type="text" id="root-reset-code-input" maxlength="6" inputmode="numeric" placeholder="Código de 6 dígitos" class="w-full px-3 py-2 border rounded-xl text-sm font-mono tracking-widest">
                     <input type="password" id="root-reset-new-password" minlength="6" placeholder="Nueva contraseña root (mín. 6)" class="w-full px-3 py-2 border rounded-xl text-sm">
+                    <input type="password" id="root-reset-confirm-password" minlength="6" placeholder="Verificar nueva contraseña root" class="w-full px-3 py-2 border rounded-xl text-sm">
                     <button type="button" onclick="confirmRootResetWithCode()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
                         Confirmar restablecimiento
                     </button>
@@ -1561,7 +1546,6 @@
             clearAdminInactivityTimers();
             hideInactivityWarningModal();
             closeTodayLogsModal();
-            closeSysAuthModal();
             closeRootSetupModal(); closeRootLoginModal(); closeSqlRowFormModal(); closeSqlDatabaseModal();
             state.rootDbAuthenticated = false;
             state.systemSectionAuthenticated = false;
@@ -2041,30 +2025,9 @@
             document.getElementById('sys-sub-admins').classList.add('hidden');
         }
 
-        function openSysLoginModal(mode) {
-            var modal = document.getElementById('sys-auth-modal');
-            document.getElementById('form-sys-auth').reset();
-            var errEl = document.getElementById('sys-auth-error');
-            errEl.textContent = '';
-            errEl.classList.add('hidden');
-            if (mode === 'setup') {
-                document.getElementById('sys-auth-title').textContent = 'Definir credenciales del sistema (1er inicio)';
-                document.getElementById('sys-auth-desc').textContent = 'Crea el usuario y contraseña para Administración del sistema.';
-                document.getElementById('sys-auth-submit-btn').textContent = 'Guardar y entrar';
-                modal.dataset.mode = 'setup';
-            } else {
-                document.getElementById('sys-auth-title').textContent = 'Iniciar sesión en Administración del sistema';
-                document.getElementById('sys-auth-desc').textContent = 'Ingresa el usuario y contraseña definidos en el primer inicio de sesión.';
-                document.getElementById('sys-auth-submit-btn').textContent = 'Iniciar sesión';
-                modal.dataset.mode = 'login';
-            }
-            modal.classList.remove('hidden');
-            modal.style.display = 'flex';
-        }
-
         function openSystemSectionWithAuth(section) {
             state.pendingSystemSection = section;
-            if (state.systemSectionAuthenticated) {
+            if (state.systemSectionAuthenticated && state.rootDbAuthenticated && getRootPass()) {
                 revealSystemSection(section);
                 return;
             }
@@ -2072,60 +2035,17 @@
 
             rpcCall('root_has_credentials', {}).then(function(hasRoot) {
                 if (!hasRoot) {
-                    document.getElementById('root-setup-password').value = '';
-                    document.getElementById('root-setup-confirm').value = '';
-                    var errSetup = document.getElementById('root-setup-error');
-                    if (errSetup) { errSetup.textContent = ''; errSetup.classList.add('hidden'); }
-                    var setupModal = document.getElementById('root-setup-modal');
-                    setupModal.classList.remove('hidden');
-                    setupModal.style.display = 'flex';
+                    openRootSetupModal();
                     return;
                 }
-                return rpcCall('sys_panel_has_credentials', {}).then(function(hasSys) {
-                    openSysLoginModal(hasSys ? 'login' : 'setup');
-                }).catch(function(err) {
-                    var msg = (err && err.message) ? String(err.message) : '';
-                    if (msg.indexOf('sys_panel_has_credentials') !== -1 || msg.indexOf('schema cache') !== -1) {
-                        openSysLoginModal('login');
-                    } else {
-                        showToast('Error al verificar credenciales: ' + msg, 'error');
-                    }
-                });
+                openRootLoginModal();
             }).catch(function(err) {
-                showToast('Error al verificar credenciales: ' + (err && err.message ? err.message : err), 'error');
-            });
-        }
-
-        function closeSysAuthModal() {
-            var m = document.getElementById('sys-auth-modal');
-            m.classList.add('hidden'); m.style.display = 'none';
-        }
-
-        function handleSysAuthSubmit(e) {
-            e.preventDefault();
-            var u = document.getElementById('sys-auth-username').value.trim();
-            var p = document.getElementById('sys-auth-password').value;
-            var mode = document.getElementById('sys-auth-modal').dataset.mode;
-            var rpc = mode === 'setup' ? 'sys_panel_set_credentials' : 'sys_panel_verify_credentials';
-            rpcCall(rpc, { p_username: u, p_password: p }).then(function(ok) {
-                if (!ok) {
-                    var err = document.getElementById('sys-auth-error');
-                    err.textContent = 'Usuario o contraseña incorrectos.';
-                    err.classList.remove('hidden');
-                    return;
-                }
-                state.systemSectionAuthenticated = true;
-                closeSysAuthModal();
-                revealSystemSection(state.pendingSystemSection);
-            }).catch(function(err) {
-                var errEl = document.getElementById('sys-auth-error');
-                errEl.textContent = err && err.message ? err.message : 'Error de autenticación.';
-                errEl.classList.remove('hidden');
+                showToast('Error al verificar credenciales root: ' + (err && err.message ? err.message : err), 'error');
             });
         }
 
         function revealSystemSection(section) {
-            if (section === 'ver_db') { openVerDbEntryPoint(); return; }
+            if (section === 'ver_db') { openSqlDatabaseModal(); return; }
             document.getElementById('sys-authenticated-content').classList.remove('hidden');
             document.getElementById('sys-sub-sql').classList.toggle('hidden', section !== 'sql');
             document.getElementById('sys-sub-admins').classList.toggle('hidden', section !== 'admins');
@@ -2201,13 +2121,13 @@
         function getRootPass() { return sessionStorage.getItem('ML_ROOT_SESSION_PASS') || ''; }
         function setRootPass(p) { if (p) sessionStorage.setItem('ML_ROOT_SESSION_PASS', p); else sessionStorage.removeItem('ML_ROOT_SESSION_PASS'); }
 
-        function openVerDbEntryPoint() {
-            if (!state.currentAdmin) { openLoginModal(); return; }
-            rpcCall('root_has_credentials', {}).then(function(has) {
-                if (!has) { var m = document.getElementById('root-setup-modal'); m.classList.remove('hidden'); m.style.display = 'flex'; }
-                else if (!state.rootDbAuthenticated || !getRootPass()) openRootLoginModal();
-                else openSqlDatabaseModal();
-            }).catch(function(e) { showToast(e.message, 'error'); });
+        function openRootSetupModal() {
+            document.getElementById('root-setup-password').value = '';
+            document.getElementById('root-setup-confirm').value = '';
+            var errSetup = document.getElementById('root-setup-error');
+            if (errSetup) { errSetup.textContent = ''; errSetup.classList.add('hidden'); }
+            var m = document.getElementById('root-setup-modal');
+            m.classList.remove('hidden'); m.style.display = 'flex';
         }
         function closeRootSetupModal() { var m = document.getElementById('root-setup-modal'); m.classList.add('hidden'); m.style.display = 'none'; }
         function handleRootSetupSubmit(e) {
@@ -2229,13 +2149,10 @@
             rpcCall('root_set_credentials', { p_password: p }).then(function() {
                 setRootPass(p);
                 state.rootDbAuthenticated = true;
+                state.systemSectionAuthenticated = true;
                 closeRootSetupModal();
                 showToast('Contraseña de root definida.', 'success');
-                if (state.pendingSystemSection === 'ver_db') {
-                    openSqlDatabaseModal();
-                } else {
-                    openSystemSectionWithAuth(state.pendingSystemSection || 'sql');
-                }
+                revealSystemSection(state.pendingSystemSection || 'sql');
             }).catch(function(err) {
                 errEl.textContent = err && err.message ? err.message : 'No se pudo guardar la contraseña root.';
                 errEl.classList.remove('hidden');
@@ -2247,6 +2164,9 @@
             document.getElementById('root-login-error').classList.add('hidden');
             document.getElementById('root-reset-box').classList.add('hidden');
             document.getElementById('root-reset-confirm-fields').classList.add('hidden');
+            document.getElementById('root-reset-code-input').value = '';
+            document.getElementById('root-reset-new-password').value = '';
+            document.getElementById('root-reset-confirm-password').value = '';
             document.getElementById('root-reset-status').textContent = '';
             var m = document.getElementById('root-login-modal'); m.classList.remove('hidden'); m.style.display = 'flex';
         }
@@ -2265,7 +2185,7 @@
             document.getElementById('root-reset-confirm-fields').classList.remove('hidden');
 
             var subject = encodeURIComponent('Código de restablecimiento root - M&L control de asistencia');
-            var body = encodeURIComponent('Tu código numérico aleatorio de 6 dígitos para restablecer la contraseña root es: ' + code);
+            var body = encodeURIComponent('Tu código de validación de 6 dígitos para restablecer la contraseña root es: ' + code);
             var mailto = document.createElement('a');
             mailto.href = 'mailto:' + ROOT_RESET_EMAIL + '?subject=' + subject + '&body=' + body;
             mailto.target = '_blank';
@@ -2274,12 +2194,13 @@
             mailto.click();
             document.body.removeChild(mailto);
 
-            showToast('Código de 6 dígitos generado para ' + ROOT_RESET_EMAIL, 'info');
+            showToast('Código de 6 dígitos enviado a ' + ROOT_RESET_EMAIL, 'info');
         }
 
         function confirmRootResetWithCode() {
             var code = (document.getElementById('root-reset-code-input').value || '').trim();
             var newPass = document.getElementById('root-reset-new-password').value || '';
+            var confirmPass = document.getElementById('root-reset-confirm-password').value || '';
             var statusEl = document.getElementById('root-reset-status');
             if (!state.rootResetCode || Date.now() > state.rootResetExpiresAt) {
                 statusEl.textContent = 'Solicita un nuevo código de 6 dígitos.';
@@ -2293,13 +2214,18 @@
                 statusEl.textContent = 'La nueva contraseña debe tener al menos 6 caracteres.';
                 return;
             }
+            if (newPass !== confirmPass) {
+                statusEl.textContent = 'Las contraseñas nuevas no coinciden.';
+                return;
+            }
             rpcCall('root_set_credentials', { p_password: newPass }).then(function() {
                 state.rootResetCode = null;
                 setRootPass(newPass);
                 state.rootDbAuthenticated = true;
+                state.systemSectionAuthenticated = true;
                 closeRootLoginModal();
                 showToast('Contraseña de root restablecida.', 'success');
-                openSqlDatabaseModal();
+                revealSystemSection(state.pendingSystemSection || 'sql');
             }).catch(function(err) {
                 statusEl.textContent = 'Error: ' + (err && err.message ? err.message : err);
             });
@@ -2310,7 +2236,11 @@
             var p = document.getElementById('root-login-password').value;
             rpcCall('root_verify_credentials', { p_password: p }).then(function(ok) {
                 if (!ok) { document.getElementById('root-login-error').classList.remove('hidden'); return; }
-                setRootPass(p); state.rootDbAuthenticated = true; closeRootLoginModal(); openSqlDatabaseModal();
+                setRootPass(p);
+                state.rootDbAuthenticated = true;
+                state.systemSectionAuthenticated = true;
+                closeRootLoginModal();
+                revealSystemSection(state.pendingSystemSection || 'sql');
             });
         }
         function openRootSqlConsoleModal() { var m = document.getElementById('root-sql-console-modal'); m.classList.remove('hidden'); m.style.display = 'flex'; }
