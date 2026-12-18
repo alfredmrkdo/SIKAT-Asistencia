@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIKAT control de asistencia — V1.1</title>
+    <title>M&L control de asistencia — V1.2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,9 +44,9 @@
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
-                        SIKAT control de asistencia
+                        M&L control de asistencia
                     </h1>
-                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.1</p>
+                    <p class="text-xs text-slate-500 truncate">Control de ingreso, salida y tiempo extra autorizado · v1.2 (Modelo SQL Normalizado)</p>
                 </div>
             </div>
 
@@ -507,7 +507,7 @@
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Panel de Control</span>
                         <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-                            Administración — SIKAT control de asistencia
+                            Administración — M&L control de asistencia
                         </h2>
                         <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
                             Gestiona colaboradores, alertas LFT México, analíticas del dashboard, autorización de tiempo extra y administración del sistema.
@@ -1184,7 +1184,7 @@ notify pgrst, 'reload schema';</pre>
 
     <footer class="bg-white border-t border-slate-200 py-5 mt-8">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <span class="font-semibold text-slate-700">SIKAT control de asistencia · V1.1</span>
+            <span class="font-semibold text-slate-700">M&L control de asistencia · V1.2</span>
             <span>Todos los derechos reservados</span>
         </div>
     </footer>
@@ -1273,6 +1273,7 @@ notify pgrst, 'reload schema';</pre>
                 </div>
 
                 <div class="flex items-center gap-2">
+                    <button type="button" onclick="openRootSqlConsoleModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-bold shadow-xs cursor-pointer"><span>Consola SQL</span></button>
                     <button type="button" onclick="openSqlRowFormModal(null)"
                         class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer">
                         <span>+ Agregar fila</span>
@@ -1307,6 +1308,21 @@ notify pgrst, 'reload schema';</pre>
                         class="sql-table-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer">
                         <span>usuarios_admin</span>
                         <span id="sql-count-usuarios_admin" class="text-[10px] opacity-80">0</span>
+                    </button>
+                    <button id="sql-tab-bloques_tiempo_extra" type="button" onclick="switchSqlTable('bloques_tiempo_extra')"
+                        class="sql-table-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer">
+                        <span>bloques_tiempo_extra</span>
+                        <span id="sql-count-bloques_tiempo_extra" class="text-[10px] opacity-80">0</span>
+                    </button>
+                    <button id="sql-tab-solicitudes_vacaciones" type="button" onclick="switchSqlTable('solicitudes_vacaciones')"
+                        class="sql-table-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer">
+                        <span>solicitudes_vacaciones</span>
+                        <span id="sql-count-solicitudes_vacaciones" class="text-[10px] opacity-80">0</span>
+                    </button>
+                    <button id="sql-tab-auditoria_accesos" type="button" onclick="switchSqlTable('auditoria_accesos')"
+                        class="sql-table-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-mono font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 cursor-pointer">
+                        <span>auditoria_accesos</span>
+                        <span id="sql-count-auditoria_accesos" class="text-[10px] opacity-80">0</span>
                     </button>
                 </aside>
 
@@ -1430,6 +1446,35 @@ notify pgrst, 'reload schema';</pre>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold">Iniciar Sesión</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    
+    <!-- MODAL CONSOLA SQL ROOT (CONTROL TOTAL DDL/DML EN SUPABASE) -->
+    <div id="root-sql-console-modal" style="display: none; position: fixed; inset: 0; z-index: 16500;" class="hidden fixed inset-0 z-[16500] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+                <div>
+                    <span class="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                        Consola SQL Root · Supabase RPC
+                    </span>
+                    <h3 class="text-lg font-extrabold mt-1">Ejecutar SQL Directo (DDL / DML / Query)</h3>
+                </div>
+                <button type="button" onclick="closeRootSqlConsoleModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer">
+                    Cerrar
+                </button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto flex-1">
+                <textarea id="root-sql-editor" rows="7" placeholder="Ej. ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS area text; -- o SELECT * FROM public.colaboradores;"
+                    class="w-full p-3.5 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs text-slate-500">Se ejecuta en PostgreSQL vía <code>public.root_exec_sql</code> validando tu contraseña root.</span>
+                    <button type="button" onclick="executeRootSqlQuery()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold cursor-pointer">
+                        Ejecutar SQL
+                    </button>
+                </div>
+                <pre id="root-sql-output" class="p-4 rounded-xl bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto max-h-72">Listo para ejecutar.</pre>
+            </div>
         </div>
     </div>
 
@@ -1578,13 +1623,16 @@ notify pgrst, 'reload schema';</pre>
         }
 
         var STORAGE_KEYS = {
-            EMPLOYEES: 'sikat_control_asistencia_employees_v2',
-            ADMINS: 'sikat_control_asistencia_admins_v2',
-            LOGS: 'sikat_control_asistencia_logs_v2',
-            INCIDENTS: 'sikat_control_asistencia_incidents_v1',
-            ROOT_CREDS: 'sikat_root_db_credentials_v1',
-            SUPABASE_URL: 'sikat_supabase_url_v1',
-            SUPABASE_KEY: 'sikat_supabase_key_v1'
+            EMPLOYEES: 'M&L_control_asistencia_employees_v2',
+            ADMINS: 'M&L_control_asistencia_admins_v2',
+            LOGS: 'M&L_control_asistencia_logs_v2',
+            INCIDENTS: 'M&L_control_asistencia_incidents_v1',
+            OVERTIME_BLOCKS: 'M&L_control_asistencia_overtime_blocks_v1',
+            VACATIONS: 'M&L_control_asistencia_vacations_v1',
+            AUDIT: 'M&L_control_asistencia_audit_v1',
+            ROOT_CREDS: 'M&L_root_db_credentials_v1',
+            SUPABASE_URL: 'M&L_supabase_url_v1',
+            SUPABASE_KEY: 'M&L_supabase_key_v1'
         };
 
         var PRECONFIGURED_SUPABASE_URL = normalizeSupabaseUrl('https://bdltdwnprwmdrzdqqumo.supabase.co/rest/v1/');
@@ -1681,6 +1729,34 @@ notify pgrst, 'reload schema';</pre>
                 { key: 'password', label: 'password' },
                 { key: 'role', label: 'role' },
                 { key: 'createdAt', label: 'created_at' }
+            ],
+            bloques_tiempo_extra: [
+                { key: 'id', label: 'id' },
+                { key: 'employeeId', label: 'employee_id' },
+                { key: 'date', label: 'date' },
+                { key: 'startLogId', label: 'start_log_id' },
+                { key: 'endLogId', label: 'end_log_id' },
+                { key: 'durationMinutes', label: 'duration_minutes' },
+                { key: 'isWeekend', label: 'is_weekend (bool)' },
+                { key: 'approved', label: 'approved (bool)' },
+                { key: 'approvedBy', label: 'approved_by' }
+            ],
+            solicitudes_vacaciones: [
+                { key: 'id', label: 'id' },
+                { key: 'employeeId', label: 'employee_id' },
+                { key: 'startDate', label: 'start_date' },
+                { key: 'endDate', label: 'end_date' },
+                { key: 'daysCount', label: 'days_count' },
+                { key: 'status', label: 'status' },
+                { key: 'reviewedBy', label: 'reviewed_by' }
+            ],
+            auditoria_accesos: [
+                { key: 'id', label: 'id' },
+                { key: 'actor', label: 'actor' },
+                { key: 'action', label: 'action' },
+                { key: 'targetTable', label: 'target_table' },
+                { key: 'targetId', label: 'target_id' },
+                { key: 'createdAt', label: 'created_at' }
             ]
         };
 
@@ -1689,6 +1765,9 @@ notify pgrst, 'reload schema';</pre>
             admins: [],
             logs: [],
             incidents: [],
+            overtimeBlocks: [],
+            vacations: [],
+            auditLogs: [],
             supabaseUrl: '',
             supabaseKey: '',
             gps: { active: false, lat: null, lng: null, accuracy: null },
@@ -1994,6 +2073,12 @@ notify pgrst, 'reload schema';</pre>
                 });
 
                 state.incidents = rawIncidents ? JSON.parse(rawIncidents) : [];
+                var rawOtBlocks = localStorage.getItem(STORAGE_KEYS.OVERTIME_BLOCKS);
+                var rawVacations = localStorage.getItem(STORAGE_KEYS.VACATIONS);
+                var rawAudit = localStorage.getItem(STORAGE_KEYS.AUDIT);
+                state.overtimeBlocks = rawOtBlocks ? JSON.parse(rawOtBlocks) : [];
+                state.vacations = rawVacations ? JSON.parse(rawVacations) : [];
+                state.auditLogs = rawAudit ? JSON.parse(rawAudit) : [];
 
                 var cleanedSavedUrl = normalizeSupabaseUrl(savedUrl);
                 var cleanedPreUrl = normalizeSupabaseUrl(PRECONFIGURED_SUPABASE_URL);
@@ -2018,6 +2103,26 @@ notify pgrst, 'reload schema';</pre>
         function saveAdmins() { localStorage.setItem(STORAGE_KEYS.ADMINS, JSON.stringify(state.admins)); }
         function saveLogs() { localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs)); }
         function saveIncidents() { localStorage.setItem(STORAGE_KEYS.INCIDENTS, JSON.stringify(state.incidents)); }
+        function recordAuditEvent(actor, action, targetTable, targetId) {
+            var ev = {
+                id: 'AUD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                actor: actor || (state.currentAdmin ? state.currentAdmin.username : 'colaborador'),
+                action: action,
+                targetTable: targetTable,
+                targetId: targetId || '',
+                createdAt: new Date().toISOString()
+            };
+            state.auditLogs.unshift(ev);
+            if (state.auditLogs.length > 300) state.auditLogs = state.auditLogs.slice(0, 300);
+            localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(state.auditLogs));
+            if (isSupabaseConfigured()) {
+                supabaseRequest('auditoria_accesos', 'POST', {
+                    id: ev.id, actor: ev.actor, action: ev.action,
+                    target_table: ev.targetTable, target_id: ev.targetId, created_at: ev.createdAt
+                }, { 'Prefer': 'return=minimal' }).catch(function() {});
+            }
+        }
+
 
         function startClock() {
             var update = function() {
@@ -2270,7 +2375,7 @@ notify pgrst, 'reload schema';</pre>
         function sendWhatsAppAccessCode(employee) {
             var digits = getPhoneDigits(employee.phone);
             var waPhone = digits.length === 10 ? '52' + digits : digits;
-            var text = 'SIKAT control de asistencia: Hola ' + employee.name + ', tu código personal de acceso es: ' + employee.accessCode + '.';
+            var text = 'M&L control de asistencia: Hola ' + employee.name + ', tu código personal de acceso es: ' + employee.accessCode + '.';
             if (!waPhone) return;
             window.open('https://wa.me/' + waPhone + '?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
         }
@@ -2496,6 +2601,7 @@ notify pgrst, 'reload schema';</pre>
                 });
             }
 
+            recordAuditEvent(activeEmp.id, 'CHECK_' + movementType, 'registros_asistencia', record.id);
             showToast(getMovementLabel(movementType) + ' registrado para ' + activeEmp.name + ' (' + timeStr + ').', 'success');
             clearSelectedEmployee();
         }
@@ -2721,6 +2827,9 @@ notify pgrst, 'reload schema';</pre>
             if (tableName === 'registros_asistencia') return state.logs || [];
             if (tableName === 'incidencias_alertas') return state.incidents || [];
             if (tableName === 'usuarios_admin') return state.admins || [];
+            if (tableName === 'bloques_tiempo_extra') return state.overtimeBlocks || [];
+            if (tableName === 'solicitudes_vacaciones') return state.vacations || [];
+            if (tableName === 'auditoria_accesos') return state.auditLogs || [];
             return [];
         }
 
@@ -2909,7 +3018,27 @@ notify pgrst, 'reload schema';</pre>
                 else state.admins.push(built);
                 saveAdmins();
                 renderAdminUsersTable();
+            } else if (tableName === 'bloques_tiempo_extra') {
+                built.durationMinutes = parseInt(built.durationMinutes, 10) || 0;
+                built.isWeekend = Boolean(built.isWeekend);
+                built.approved = Boolean(built.approved);
+                var bIdx = state.overtimeBlocks.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (bIdx >= 0) state.overtimeBlocks[bIdx] = Object.assign({}, state.overtimeBlocks[bIdx], built);
+                else state.overtimeBlocks.unshift(built);
+                localStorage.setItem(STORAGE_KEYS.OVERTIME_BLOCKS, JSON.stringify(state.overtimeBlocks));
+            } else if (tableName === 'solicitudes_vacaciones') {
+                built.daysCount = parseInt(built.daysCount, 10) || 1;
+                var vIdx = state.vacations.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (vIdx >= 0) state.vacations[vIdx] = Object.assign({}, state.vacations[vIdx], built);
+                else state.vacations.unshift(built);
+                localStorage.setItem(STORAGE_KEYS.VACATIONS, JSON.stringify(state.vacations));
+            } else if (tableName === 'auditoria_accesos') {
+                var aIdx = state.auditLogs.findIndex(function(x) { return String(x.id) === String(built.id); });
+                if (aIdx >= 0) state.auditLogs[aIdx] = Object.assign({}, state.auditLogs[aIdx], built);
+                else state.auditLogs.unshift(built);
+                localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(state.auditLogs));
             }
+            recordAuditEvent(state.currentAdmin ? state.currentAdmin.username : 'root', 'UPSERT_SQL_ROW', tableName, built.id);
 
             closeSqlRowFormModal();
             renderSqlTableViewer();
@@ -2948,7 +3077,17 @@ notify pgrst, 'reload schema';</pre>
                         state.admins = state.admins.filter(function(x) { return String(x.id) !== String(rowId); });
                         saveAdmins();
                         renderAdminUsersTable();
+                    } else if (tableName === 'bloques_tiempo_extra') {
+                        state.overtimeBlocks = state.overtimeBlocks.filter(function(x) { return String(x.id) !== String(rowId); });
+                        localStorage.setItem(STORAGE_KEYS.OVERTIME_BLOCKS, JSON.stringify(state.overtimeBlocks));
+                    } else if (tableName === 'solicitudes_vacaciones') {
+                        state.vacations = state.vacations.filter(function(x) { return String(x.id) !== String(rowId); });
+                        localStorage.setItem(STORAGE_KEYS.VACATIONS, JSON.stringify(state.vacations));
+                    } else if (tableName === 'auditoria_accesos') {
+                        state.auditLogs = state.auditLogs.filter(function(x) { return String(x.id) !== String(rowId); });
+                        localStorage.setItem(STORAGE_KEYS.AUDIT, JSON.stringify(state.auditLogs));
                     }
+                    recordAuditEvent(state.currentAdmin ? state.currentAdmin.username : 'root', 'DELETE_SQL_ROW', tableName, rowId);
                     renderSqlTableViewer();
                     showToast('Fila "' + rowId + '" eliminada de "' + tableName + '".', 'success');
                 }
@@ -3507,6 +3646,32 @@ notify pgrst, 'reload schema';</pre>
                     }).catch(function() {});
                 });
             }
+            var blockId = 'OTB-' + (outLogId || inLogId);
+            var existingBlockIdx = state.overtimeBlocks.findIndex(function(b) { return b.id === blockId; });
+            var refLog = state.logs.find(function(l) { return l.id === (outLogId || inLogId); }) || {};
+            var blockObj = {
+                id: blockId,
+                employeeId: refLog.employeeId || '',
+                date: refLog.date || getTodayISO(),
+                startLogId: inLogId || '',
+                endLogId: outLogId || '',
+                durationMinutes: 0,
+                isWeekend: isWeekendDateISO(refLog.date || ''),
+                approved: checked,
+                approvedBy: state.currentAdmin.username
+            };
+            if (existingBlockIdx >= 0) state.overtimeBlocks[existingBlockIdx] = blockObj;
+            else state.overtimeBlocks.unshift(blockObj);
+            localStorage.setItem(STORAGE_KEYS.OVERTIME_BLOCKS, JSON.stringify(state.overtimeBlocks));
+            if (isSupabaseConfigured()) {
+                supabaseRequest('bloques_tiempo_extra', 'POST', {
+                    id: blockObj.id, employee_id: blockObj.employeeId, date: blockObj.date,
+                    start_log_id: blockObj.startLogId || null, end_log_id: blockObj.endLogId || null,
+                    duration_minutes: blockObj.durationMinutes, is_weekend: blockObj.isWeekend,
+                    approved: blockObj.approved, approved_by: blockObj.approvedBy
+                }, { 'Prefer': 'resolution=merge-duplicates,return=minimal' }).catch(function() {});
+            }
+            recordAuditEvent(state.currentAdmin.username, checked ? 'APPROVE_OVERTIME' : 'REVOKE_OVERTIME', 'bloques_tiempo_extra', blockId);
 
             showToast(
                 checked ? 'Tiempo extra autorizado (ingreso y salida vinculados).' : 'Autorización de tiempo extra removida.',
@@ -3560,6 +3725,28 @@ notify pgrst, 'reload schema';</pre>
             inc.approved = Boolean(isChecked);
             inc.updatedAt = getTodayISO();
             saveIncidents();
+            var vacId = 'VAC-' + inc.id;
+            var vIdx = state.vacations.findIndex(function(v) { return v.id === vacId; });
+            var vacObj = {
+                id: vacId,
+                employeeId: inc.employeeId,
+                startDate: inc.date,
+                endDate: inc.date,
+                daysCount: 1,
+                status: inc.approved ? 'aprobada' : 'pendiente',
+                reviewedBy: state.currentAdmin.username
+            };
+            if (vIdx >= 0) state.vacations[vIdx] = vacObj;
+            else state.vacations.unshift(vacObj);
+            localStorage.setItem(STORAGE_KEYS.VACATIONS, JSON.stringify(state.vacations));
+            if (isSupabaseConfigured()) {
+                supabaseRequest('solicitudes_vacaciones', 'POST', {
+                    id: vacObj.id, employee_id: vacObj.employeeId, start_date: vacObj.startDate,
+                    end_date: vacObj.endDate, days_count: vacObj.daysCount,
+                    status: vacObj.status, reviewed_by: vacObj.reviewedBy
+                }, { 'Prefer': 'resolution=merge-duplicates,return=minimal' }).catch(function() {});
+            }
+            recordAuditEvent(state.currentAdmin.username, inc.approved ? 'APPROVE_VACATION' : 'REVOKE_VACATION', 'solicitudes_vacaciones', vacId);
             renderVacationsAuthTable();
             if (!document.getElementById('admin-tab-dashboard').classList.contains('hidden')) {
                 renderReportsDashboardAndTable();
@@ -3935,7 +4122,7 @@ notify pgrst, 'reload schema';</pre>
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
-            a.download = 'sikat_asistencia_' + fromDate + '_a_' + toDate + '.csv';
+            a.download = 'M&L_asistencia_' + fromDate + '_a_' + toDate + '.csv';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -4028,10 +4215,43 @@ notify pgrst, 'reload schema';</pre>
             if (!isSupabaseConfigured()) return;
             Promise.all([
                 supabaseRequest('colaboradores?select=*', 'GET'),
-                supabaseRequest('registros_asistencia?select=*&order=id.desc', 'GET')
+                supabaseRequest('registros_asistencia?select=*&order=id.desc', 'GET'),
+                supabaseRequest('incidencias_alertas?select=*', 'GET').catch(function() { return []; }),
+                supabaseRequest('bloques_tiempo_extra?select=*', 'GET').catch(function() { return []; }),
+                supabaseRequest('solicitudes_vacaciones?select=*', 'GET').catch(function() { return []; })
             ]).then(function(results) {
                 var cloudEmps = results[0];
                 var cloudLogs = results[1];
+                var cloudInc = results[2];
+                var cloudOtBlocks = results[3];
+                var cloudVac = results[4];
+                if (Array.isArray(cloudInc) && cloudInc.length > 0) {
+                    state.incidents = cloudInc.map(function(row) {
+                        return { id: row.id, employeeId: row.employee_id, date: row.date, category: row.category, updatedAt: row.updated_at || '' };
+                    });
+                    saveIncidents();
+                }
+                if (Array.isArray(cloudOtBlocks) && cloudOtBlocks.length > 0) {
+                    state.overtimeBlocks = cloudOtBlocks.map(function(row) {
+                        return {
+                            id: row.id, employeeId: row.employee_id, date: row.date,
+                            startLogId: row.start_log_id || '', endLogId: row.end_log_id || '',
+                            durationMinutes: row.duration_minutes || 0, isWeekend: Boolean(row.is_weekend),
+                            approved: Boolean(row.approved), approvedBy: row.approved_by || ''
+                        };
+                    });
+                    localStorage.setItem(STORAGE_KEYS.OVERTIME_BLOCKS, JSON.stringify(state.overtimeBlocks));
+                }
+                if (Array.isArray(cloudVac) && cloudVac.length > 0) {
+                    state.vacations = cloudVac.map(function(row) {
+                        return {
+                            id: row.id, employeeId: row.employee_id, startDate: row.start_date,
+                            endDate: row.end_date, daysCount: row.days_count || 1,
+                            status: row.status || 'pendiente', reviewedBy: row.reviewed_by || ''
+                        };
+                    });
+                    localStorage.setItem(STORAGE_KEYS.VACATIONS, JSON.stringify(state.vacations));
+                }
                 if (Array.isArray(cloudEmps) && cloudEmps.length > 0) {
                     state.employees = cloudEmps.map(function(row) {
                         return {
@@ -4106,5 +4326,333 @@ notify pgrst, 'reload schema';</pre>
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
         }
     </script>
+
+<script>
+(function() {
+    var ROOT_PASS_SESSION_KEY = 'ML_ROOT_SESSION_PASS';
+    var sqlMemory = {
+        employees: [],
+        admins: [],
+        logs: [],
+        incidents: [],
+        overtimeBlocks: [],
+        vacations: [],
+        auditLogs: []
+    };
+
+    function getRootPass() {
+        return sessionStorage.getItem(ROOT_PASS_SESSION_KEY) || '';
+    }
+
+    function setRootPass(pass) {
+        if (pass) sessionStorage.setItem(ROOT_PASS_SESSION_KEY, pass);
+        else sessionStorage.removeItem(ROOT_PASS_SESSION_KEY);
+    }
+
+    function rpcCall(fnName, params) {
+        var baseUrl = normalizeSupabaseUrl(state.supabaseUrl);
+        if (!baseUrl || !state.supabaseKey) {
+            return Promise.reject(new Error('Configura Supabase URL y Anon Key en Conexión SQL DB.'));
+        }
+        return fetch(baseUrl + '/rest/v1/rpc/' + fnName, {
+            method: 'POST',
+            headers: {
+                'apikey': state.supabaseKey,
+                'Authorization': 'Bearer ' + state.supabaseKey,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(params || {})
+        }).then(function(res) {
+            return res.text().then(function(txt) {
+                var data = null;
+                try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+                if (!res.ok) {
+                    var msg = (data && data.message) ? data.message : ('HTTP ' + res.status);
+                    throw new Error(msg);
+                }
+                return data;
+            });
+        });
+    }
+
+    // Deshabilitar guardado local de datos de negocio (100% SQL)
+    saveEmployees = function() {};
+    saveAdmins = function() {};
+    saveLogs = function() {};
+    saveIncidents = function() {};
+
+    var origRecordAudit = recordAuditEvent;
+    recordAuditEvent = function(actor, action, targetTable, targetId) {
+        var ev = {
+            id: 'AUD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+            actor: actor || (state.currentAdmin ? state.currentAdmin.username : 'colaborador'),
+            action: action,
+            targetTable: targetTable,
+            targetId: targetId || '',
+            createdAt: new Date().toISOString()
+        };
+        state.auditLogs.unshift(ev);
+        if (isSupabaseConfigured()) {
+            supabaseRequest('auditoria_accesos', 'POST', {
+                id: ev.id, actor: ev.actor, action: ev.action,
+                target_table: ev.targetTable, target_id: ev.targetId, created_at: ev.createdAt
+            }, { 'Prefer': 'return=minimal' }).catch(function() {});
+        }
+    };
+
+    // Cargar datos exclusivamente desde Supabase SQL
+    loadInitialData = function() {
+        var savedUrl = localStorage.getItem(STORAGE_KEYS.SUPABASE_URL);
+        var savedKey = localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY);
+        var cleanedSavedUrl = normalizeSupabaseUrl(savedUrl);
+        var cleanedPreUrl = normalizeSupabaseUrl(PRECONFIGURED_SUPABASE_URL);
+        state.supabaseUrl = cleanedSavedUrl || cleanedPreUrl || '';
+        state.supabaseKey = (PRECONFIGURED_SUPABASE_KEY && PRECONFIGURED_SUPABASE_KEY.trim())
+            ? PRECONFIGURED_SUPABASE_KEY.trim()
+            : ((savedKey && savedKey.trim()) ? savedKey.trim() : '');
+        state.employees = [];
+        state.admins = DEFAULT_ADMINS.slice();
+        state.logs = [];
+        state.incidents = [];
+        state.overtimeBlocks = [];
+        state.vacations = [];
+        state.auditLogs = [];
+    };
+
+    syncWithSupabase = function(showFeedback) {
+        if (!isSupabaseConfigured()) {
+            if (showFeedback) showToast('Configura Supabase para cargar datos SQL.', 'error');
+            return;
+        }
+        Promise.all([
+            supabaseRequest('colaboradores?select=*', 'GET').catch(function() { return []; }),
+            supabaseRequest('registros_asistencia?select=*&order=id.desc', 'GET').catch(function() { return []; }),
+            supabaseRequest('incidencias_alertas?select=*', 'GET').catch(function() { return []; }),
+            supabaseRequest('bloques_tiempo_extra?select=*', 'GET').catch(function() { return []; }),
+            supabaseRequest('solicitudes_vacaciones?select=*', 'GET').catch(function() { return []; }),
+            supabaseRequest('auditoria_accesos?select=*&order=created_at.desc&limit=200', 'GET').catch(function() { return []; })
+        ]).then(function(results) {
+            var cloudEmps = results[0] || [];
+            var cloudLogs = results[1] || [];
+            var cloudInc = results[2] || [];
+            var cloudOt = results[3] || [];
+            var cloudVac = results[4] || [];
+            var cloudAud = results[5] || [];
+
+            state.employees = cloudEmps.map(function(row) {
+                return {
+                    id: row.id, name: row.name, curp: row.curp, phone: row.phone, nss: row.nss,
+                    shiftStart: normalizeShiftTime(row.shift_start, '08:00'),
+                    shiftEnd: normalizeShiftTime(row.shift_end, '17:00'),
+                    accessCode: row.access_code || '',
+                    active: Boolean(row.active), createdAt: row.created_at || ''
+                };
+            });
+            state.logs = cloudLogs.map(function(row) {
+                var approved = Boolean(row.overtime_approved || row.weekend_overtime);
+                return {
+                    id: row.id, date: row.date, time: row.time, type: row.type,
+                    employeeId: row.employee_id, employeeName: row.employee_name,
+                    curp: row.curp, nss: row.nss, phone: row.phone || '',
+                    lat: row.lat, lng: row.lng, accuracy: row.accuracy || 0,
+                    mapsUrl: row.maps_url || ('https://www.google.com/maps?q=' + row.lat + ',' + row.lng),
+                    overtimeApproved: approved, weekendOvertime: approved
+                };
+            });
+            state.incidents = cloudInc.map(function(row) {
+                return { id: row.id, employeeId: row.employee_id, date: row.date, category: row.category, approved: Boolean(row.approved), updatedAt: row.updated_at || '' };
+            });
+            state.overtimeBlocks = cloudOt.map(function(row) {
+                return {
+                    id: row.id, employeeId: row.employee_id, date: row.date,
+                    startLogId: row.start_log_id || '', endLogId: row.end_log_id || '',
+                    durationMinutes: row.duration_minutes || 0, isWeekend: Boolean(row.is_weekend),
+                    approved: Boolean(row.approved), approvedBy: row.approved_by || ''
+                };
+            });
+            state.vacations = cloudVac.map(function(row) {
+                return {
+                    id: row.id, employeeId: row.employee_id, startDate: row.start_date,
+                    endDate: row.end_date, daysCount: row.days_count || 1,
+                    status: row.status || 'pendiente', reviewedBy: row.reviewed_by || ''
+                };
+            });
+            state.auditLogs = cloudAud.map(function(row) {
+                return {
+                    id: row.id, actor: row.actor, action: row.action,
+                    targetTable: row.target_table, targetId: row.target_id || '', createdAt: row.created_at || ''
+                };
+            });
+
+            populateEmployeeDropdowns();
+            renderRecentLogs();
+            if (state.currentAdmin) {
+                renderAdminEmployeesTable();
+                renderReportsDashboardAndTable();
+                renderOvertimeAuthTable();
+                renderVacationsAuthTable();
+            }
+            if (state.rootDbAuthenticated) renderSqlTableViewer();
+            if (showFeedback) showToast('Sincronizado 100% con Supabase SQL.', 'success');
+        }).catch(function(err) {
+            if (showFeedback) showToast('Error SQL: ' + err.message, 'error');
+        });
+    };
+
+    // Flujo root 100% en SQL (sin localStorage)
+    openVerDbEntryPoint = function() {
+        if (!state.currentAdmin) { openLoginModal(); return; }
+        resetAdminInactivityTimer();
+        rpcCall('root_has_credentials', {}).then(function(hasCreds) {
+            if (!hasCreds) {
+                document.getElementById('form-root-setup').reset();
+                document.getElementById('root-setup-username').value = 'root';
+                document.getElementById('root-setup-error').classList.add('hidden');
+                var modal = document.getElementById('root-setup-modal');
+                modal.classList.remove('hidden'); modal.style.display = 'flex';
+            } else if (!state.rootDbAuthenticated || !getRootPass()) {
+                openRootLoginModal();
+            } else {
+                openSqlDatabaseModal();
+            }
+        }).catch(function(err) {
+            showToast('No se pudo verificar root en SQL: ' + err.message, 'error');
+        });
+    };
+
+    handleRootSetupSubmit = function(e) {
+        e.preventDefault();
+        var pass = document.getElementById('root-setup-password').value;
+        var confirmPass = document.getElementById('root-setup-confirm').value;
+        var errEl = document.getElementById('root-setup-error');
+        if (pass.length < 6) { errEl.textContent = 'Mínimo 6 caracteres.'; errEl.classList.remove('hidden'); return; }
+        if (pass !== confirmPass) { errEl.textContent = 'Las contraseñas no coinciden.'; errEl.classList.remove('hidden'); return; }
+        rpcCall('root_set_credentials', { p_password: pass }).then(function() {
+            closeRootSetupModal();
+            showToast('Credenciales root guardadas en SQL.', 'success');
+            openRootLoginModal();
+        }).catch(function(err) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+        });
+    };
+
+    handleRootLoginSubmit = function(e) {
+        e.preventDefault();
+        var pass = document.getElementById('root-login-password').value;
+        var errEl = document.getElementById('root-login-error');
+        rpcCall('root_verify_credentials', { p_password: pass }).then(function(valid) {
+            if (!valid) {
+                errEl.textContent = 'Contraseña root incorrecta en SQL.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            setRootPass(pass);
+            state.rootDbAuthenticated = true;
+            closeRootLoginModal();
+            openSqlDatabaseModal();
+        }).catch(function(err) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+        });
+    };
+
+    window.openRootSqlConsoleModal = function() {
+        if (!state.rootDbAuthenticated || !getRootPass()) { openRootLoginModal(); return; }
+        var m = document.getElementById('root-sql-console-modal');
+        if (m) { m.classList.remove('hidden'); m.style.display = 'flex'; }
+    };
+
+    window.closeRootSqlConsoleModal = function() {
+        var m = document.getElementById('root-sql-console-modal');
+        if (m) { m.classList.add('hidden'); m.style.display = 'none'; }
+    };
+
+    window.executeRootSqlQuery = function() {
+        var sql = (document.getElementById('root-sql-editor').value || '').trim();
+        var outEl = document.getElementById('root-sql-output');
+        var pass = getRootPass();
+        if (!sql || !pass) return;
+        outEl.textContent = 'Ejecutando en Supabase SQL...';
+        rpcCall('root_exec_sql', { p_password: pass, p_sql: sql }).then(function(res) {
+            outEl.textContent = JSON.stringify(res, null, 2);
+            syncWithSupabase(false);
+        }).catch(function(err) {
+            outEl.textContent = 'ERROR: ' + err.message;
+        });
+    };
+
+    // Guardar/eliminar filas desde Ver DB directo en SQL
+    handleSaveSqlRow = function(e) {
+        e.preventDefault();
+        if (!state.rootDbAuthenticated || !getRootPass()) return;
+        var tableName = state.activeSqlTable || 'colaboradores';
+        var cols = SQL_TABLE_SCHEMAS[tableName] || [];
+        var built = {};
+        cols.forEach(function(c) {
+            var el = document.getElementById('sql-field-' + c.key);
+            if (!el) return;
+            built[c.key] = (el.type === 'checkbox') ? Boolean(el.checked) : el.value.trim();
+        });
+        if (!built.id) { showToast('El campo id es obligatorio.', 'error'); return; }
+
+        var payload = {};
+        if (tableName === 'colaboradores') {
+            payload = {
+                id: built.id, name: built.name, curp: String(built.curp || '').toUpperCase(),
+                phone: built.phone, nss: built.nss,
+                shift_start: normalizeShiftTime(built.shiftStart, '08:00'),
+                shift_end: normalizeShiftTime(built.shiftEnd, '17:00'),
+                access_code: built.accessCode, active: Boolean(built.active),
+                created_at: built.createdAt || getTodayISO()
+            };
+        } else if (tableName === 'registros_asistencia') {
+            payload = {
+                id: built.id, date: built.date, time: built.time, type: built.type,
+                employee_id: built.employeeId, employee_name: built.employeeName,
+                curp: built.curp, nss: built.nss,
+                lat: parseFloat(built.lat) || 0, lng: parseFloat(built.lng) || 0,
+                overtime_approved: Boolean(built.overtimeApproved),
+                weekend_overtime: Boolean(built.overtimeApproved)
+            };
+        } else if (tableName === 'incidencias_alertas') {
+            payload = {
+                id: built.id, employee_id: built.employeeId, date: built.date,
+                category: built.category, updated_at: built.updatedAt || getTodayISO()
+            };
+        } else {
+            payload = built;
+        }
+
+        supabaseRequest(tableName, 'POST', payload, { 'Prefer': 'resolution=merge-duplicates,return=minimal' })
+            .then(function() {
+                closeSqlRowFormModal();
+                showToast('Guardado en SQL (' + tableName + ').', 'success');
+                syncWithSupabase(false);
+            })
+            .catch(function(err) { showToast('Error SQL: ' + err.message, 'error'); });
+    };
+
+    deleteSqlRowById = function(rowId) {
+        if (!state.rootDbAuthenticated || !getRootPass()) return;
+        var tableName = state.activeSqlTable || 'colaboradores';
+        openConfirmModal('Eliminar fila SQL (' + tableName + ')', '¿Eliminar "' + rowId + '" de ' + tableName + '?', function() {
+            supabaseRequest(tableName + '?id=eq.' + encodeURIComponent(rowId), 'DELETE')
+                .then(function() {
+                    showToast('Eliminado de SQL (' + tableName + ').', 'success');
+                    syncWithSupabase(false);
+                })
+                .catch(function(err) { showToast('Error SQL: ' + err.message, 'error'); });
+        });
+    };
+
+    var origLogoutAdmin = logoutAdmin;
+    logoutAdmin = function(customMessage, toastType) {
+        setRootPass('');
+        origLogoutAdmin(customMessage, toastType);
+    };
+})();
+</script>
+
 </body>
 </html>
