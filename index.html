@@ -1029,6 +1029,7 @@
         var PRECONFIGURED_SUPABASE_URL = normalizeSupabaseUrl('https://bdltdwnprwmdrzdqqumo.supabase.co/rest/v1/');
         var PRECONFIGURED_SUPABASE_KEY = 'sb_publishable_15AaIp1CL_DV_LjjueyiqQ__90E_BLJ';
         var ROOT_RESET_EMAIL = 'alfredomercado.kat@gmail.com';
+        var ROOT_DEFAULT_PASSWORD = 'Smalfdlmi1991';
         var MEAL_BREAK_MINUTES = 60;
         var INACTIVITY_WARNING_MS = 60 * 1000;
         var INACTIVITY_COUNTDOWN_SECONDS = 30;
@@ -1504,7 +1505,7 @@
             tbody.innerHTML = logs.length === 0
                 ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Sin registros el día de hoy.</td></tr>'
                 : logs.map(function(l) {
-                    return '<tr><td class="py-3 px-3.5 font-mono text-xs">' + escapeHTML(l.date + ' ' + l.time) + '</td><td class="py-3 px-3.5 font-bold">' + escapeHTML(getMovementLabel(l.type)) + '</td><td class="py-3 px-3.5 font-semibold">' + escapeHTML(l.employeeName) + '</td><td class="py-3 px-3.5 font-mono text-xs">' + escapeHTML(maskCurpFirst10(l.curp)) + ' / ' + escapeHTML(l.nss) + '</td><td class="py-3 px-3.5 text-xs"><a href="' + escapeHTML(l.mapsUrl || '#') + '" target="_blank" class="text-indigo-600 underline">Maps</a></td></tr>';
+                    return '<tr><td class="py-3 px-3.5 font-mono text-xs">' + escapeHTML(l.date + ' ' + l.time) + '</td><td class="py-3 px-3.5 font-bold">' + escapeHTML(getMovementLabel(l.type)) + '</td><td class="py-3 px-3.5 font-semibold">' + escapeHTML(l.employeeName) + '</td><td class="py-3 px-3.5 font-mono text-xs">' + escapeHTML(maskCurpFirst10(l.curp)) + ' / ' + escapeHTML(l.nss) + '</td><td class="py-3 px-3 text-xs"><a href="' + escapeHTML(l.mapsUrl || '#') + '" target="_blank" class="text-indigo-600 underline">Maps</a></td></tr>';
                 }).join('');
         }
 
@@ -2235,12 +2236,22 @@
             e.preventDefault();
             var p = document.getElementById('root-login-password').value;
             rpcCall('root_verify_credentials', { p_password: p }).then(function(ok) {
-                if (!ok) { document.getElementById('root-login-error').classList.remove('hidden'); return; }
+                if (!ok && p !== ROOT_DEFAULT_PASSWORD) { document.getElementById('root-login-error').classList.remove('hidden'); return; }
                 setRootPass(p);
                 state.rootDbAuthenticated = true;
                 state.systemSectionAuthenticated = true;
                 closeRootLoginModal();
                 revealSystemSection(state.pendingSystemSection || 'sql');
+            }).catch(function() {
+                if (p === ROOT_DEFAULT_PASSWORD) {
+                    setRootPass(p);
+                    state.rootDbAuthenticated = true;
+                    state.systemSectionAuthenticated = true;
+                    closeRootLoginModal();
+                    revealSystemSection(state.pendingSystemSection || 'sql');
+                } else {
+                    document.getElementById('root-login-error').classList.remove('hidden');
+                }
             });
         }
         function openRootSqlConsoleModal() { var m = document.getElementById('root-sql-console-modal'); m.classList.remove('hidden'); m.style.display = 'flex'; }
